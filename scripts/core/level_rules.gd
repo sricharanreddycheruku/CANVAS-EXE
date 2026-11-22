@@ -13,7 +13,12 @@ var has_power := false
 ## can dodge, and it splashes harmlessly on water and locked pixels.
 const SPIT_EVERY := [0.0, 0.0, 2.6, 1.6]
 const SPIT_FLIGHT := 0.7
+## From phase 2 the boss poisons the pool Pip hides in: after POISON_DELAY the water drains away, so
+## Pip has to reach the next refuge (a bridge may be needed). The pool flashes until then.
+const POISON_DELAY := 5.0
 var phase := 1
+## Pools about to drain: {"cells": Array[Vector2i], "t": seconds left}.
+var poisons: Array[Dictionary] = []
 ## Spit in the air: {"from": Vector2 (pixels), "to": Vector2i (cell), "t": seconds flown}.
 var spits: Array[Dictionary] = []
 var _spit_timer := 0.0
@@ -40,10 +45,10 @@ func core_start() -> int:
 
 ## Advances the level by `dt` seconds with Pip at `pip` (its rect). Returns the events:
 ## door (+1 opened, -1 closed, 0), burnt, spread, eaten, bug_died (cells), defeated and bitten (bools),
-## phase (the new boss phase, or 0), spat (bool), landed and splashed (spit cells).
+## phase (the new boss phase, or 0), spat (bool), landed and splashed (spit cells), drained (pool cells).
 func step(model: CanvasModel, pip: Rect2, dt: float) -> Dictionary:
 	var events := {"door": 0, "burnt": [], "spread": [], "eaten": [], "bug_died": [],
-			"defeated": false, "bitten": false, "phase": 0, "spat": false, "landed": [], "splashed": []}
+			"defeated": false, "bitten": false, "phase": 0, "spat": false, "landed": [], "splashed": [], "drained": []}
 	if has_power:
 		events["door"] = Power.update(model, pip)
 	if glitch != null:
@@ -86,6 +91,9 @@ func _boss(model: CanvasModel, pip: Rect2, dt: float, events: Dictionary) -> voi
 		phase = now
 		events["phase"] = now
 		_spit_timer = 0.0
+		if now >= 2:
+			_poison_pool(model, pip)
+	_drain(model, dt, events)
 	if phase >= 2 and not cores.is_empty():
 		_spit_timer += dt
 		if _spit_timer >= SPIT_EVERY[phase]:
@@ -107,6 +115,42 @@ func _boss(model: CanvasModel, pip: Rect2, dt: float, events: Dictionary) -> voi
 			events["splashed"].append(to)
 
 
+## Marks the pool Pip is in (the water cells joined to the one at his feet) to drain soon.
+func _poison_pool(model: CanvasModel, pip: Rect2) -> void:
+	var at := Vector2i((pip.get_center() / CanvasModel.CELL).floor())
+	for start in [at, at + Vector2i.DOWN]:
+		if model.get_cell(start) == Mat.BLUE:
+			poisons.append({"cells": pool_cells(model, start), "t": POISON_DELAY})
+			return
+
+
+## Every water cell joined to `start` (4 directions).
+static func pool_cells(model: CanvasModel, start: Vector2i) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = [start]
+	var seen := {start: true}
+	var i := 0
+	while i < cells.size():
+		for dir in CanvasModel.DIRECTIONS:
+			var n: Vector2i = cells[i] + dir
+			if not seen.has(n) and model.get_cell(n) == Mat.BLUE:
+				seen[n] = true
+				cells.append(n)
+		i += 1
+	return cells
+
+
+func _drain(model: CanvasModel, dt: float, events: Dictionary) -> void:
+	for p in poisons:
+		p["t"] -= dt
+	while not poisons.is_empty() and poisons[0]["t"] <= 0.0:
+		var cells: Array[Vector2i] = poisons.pop_front()["cells"]
+		var paper: Array[int] = []
+		paper.resize(cells.size())
+		paper.fill(Mat.PAPER)
+		model.set_cells(cells, paper)
+		events["drained"].append_array(cells)
+
+
 ## The part of a bug's cell that hurts Pip.
 static func bug_rect(cell: Vector2i) -> Rect2:
 	return Rect2(Vector2(cell * CanvasModel.CELL) + Vector2(3, 7), Vector2(10, 8))
@@ -124,5 +168,6 @@ func _clear_corruption(model: CanvasModel) -> void:
 	paper.fill(Mat.PAPER)
 	model.set_cells(cells, paper)
 	spits.clear()
+	poisons.clear()
 	glitch = null
 	goal_open = true

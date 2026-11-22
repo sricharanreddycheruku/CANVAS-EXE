@@ -154,12 +154,15 @@ func _draw() -> void:
 		var shake := Vector2.ZERO
 		if hurt > 0.0:
 			shake = Vector2(randi_range(-2, 2), randi_range(-1, 1))
+		if core_start > 0:
+			_draw_aura(core_min, core_max)
 		_draw_body(cores, frame, shake)
 		_draw_face(core_min, core_max, shake)
 		_face_box = Rect2(Vector2(core_min * CanvasModel.CELL), Vector2(core_max - core_min + Vector2i.ONE) * CanvasModel.CELL)
 	if core_start > 0:
 		health = float(core_left) / core_start
 		_draw_health(core_left)
+		_draw_poison(frame)
 		_draw_spit(frame)
 		_draw_speech(frame)
 	if tear > 0.0:
@@ -173,6 +176,18 @@ func _draw_static(at: Vector2, c: Vector2i, frame: int) -> void:
 		var py := (h >> (i * 5 + 3)) & 15
 		var col := Mat.shade(Mat.GLITCH) if i % 2 == 0 else Color("#23222e")
 		draw_rect(Rect2(at + Vector2(px & 14, py & 14), Vector2(2, 2)), col)
+
+
+## Soft light around the boss: stepped rings of pale magenta that pulse slowly, and turn red for a
+## moment whenever a layer of the core burns.
+func _draw_aura(core_min: Vector2i, core_max: Vector2i) -> void:
+	var box := Rect2(Vector2(core_min * CanvasModel.CELL), Vector2(core_max - core_min + Vector2i.ONE) * CanvasModel.CELL)
+	var pulse := 0.5 + 0.5 * sin(_time * 2.2)
+	var burn := clampf(hurt * 2.0, 0.0, 1.0)
+	var col := Color(1.0, 0.24, 0.95).lerp(Color(1.0, 0.15, 0.1), burn)
+	for i in 6:
+		col.a = (0.035 + 0.03 * pulse + 0.07 * burn) * (1.0 - i / 7.0)
+		draw_rect(box.grow(4 + i * 8), col)
 
 
 ## The core cells as one blob: a colour-split ghost when it glitches, then the body with an
@@ -292,6 +307,29 @@ func _draw_spit(frame: int) -> void:
 		draw_rect(Rect2(pos - Vector2(4, 5), Vector2(10, 10)), SPLIT_B)
 		draw_rect(Rect2(pos - Vector2(5, 5), Vector2(10, 10)), BODY_RAGE)
 		_draw_static(pos - Vector2(8, 8), Vector2i(pos), frame)
+
+
+## A pool the boss has poisoned flashes red with a countdown above it, until it drains.
+func _draw_poison(frame: int) -> void:
+	if rules == null:
+		return
+	for p in rules.poisons:
+		var cells: Array[Vector2i] = p["cells"]
+		var top := cells[0]
+		var left := cells[0].x
+		var right := cells[0].x
+		for c in cells:
+			top = c if c.y < top.y else top
+			left = mini(left, c.x)
+			right = maxi(right, c.x)
+			if (frame / 3) % 2 == 0:
+				draw_rect(Rect2(Vector2(c * CanvasModel.CELL), Vector2(CanvasModel.CELL, CanvasModel.CELL)), Color(1.0, 0.2, 0.2, 0.45))
+		var mid := (left + right + 1) * CanvasModel.CELL / 2.0
+		var label := "POISON %d" % ceili(float(p["t"]))
+		var y := top.y * CanvasModel.CELL - 20.0
+		var w := PixelFont.width(label, 1) + 6.0
+		draw_rect(Rect2(mid - w / 2.0, y - 2, w, 12), Px.ERROR)
+		PixelFont.draw_centered(self, mid, y + 1, label, Color.WHITE)
 
 
 ## Colour-split bands across the canvas when the boss changes phase.

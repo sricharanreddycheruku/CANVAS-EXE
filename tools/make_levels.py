@@ -317,21 +317,25 @@ level(g, name='power_cut.pxl', world=4, ink=4, par=2, corrupt=0.9, tools='pencil
              'It can only get out of its box through one hole. Water stops it.'],
       bot=['pick 27 5', 'pencil 2 4 blue', 'pick 5 2', 'pencil 14 2 yellow', 'auto 8'])
 
-# 21 GLITCH.EXE: the core floods its quarantine box with corruption. Hide in the water and burn it with red.
+# 21 GLITCH.EXE: the core floods its quarantine box with corruption and poisons the pool you hide in.
+# Three pools: the first drains after the first burn, the second after the next, and a pit lies before the third.
 g = Grid().ground(15)
 g.rect(0, 13, 5, 14, 'B').rect(6, 13, 6, 14)
+g.rect(12, 13, 12, 14).rect(13, 13, 17, 14, 'B').rect(18, 13, 18, 14)
+g.rect(19, 15, 24, 17, '.')
+g.rect(25, 13, 28, 14, 'B')
 g.rect(11, 1, 22, 11).rect(12, 2, 21, 10, '.').rect(14, 4, 19, 8, 'C')
 g.rect(28, 1, 30, 3).put(29, 2, 'R')
-g.put(2, 14, 'P').put(29, 14, 'S')
-level(g, name='glitch_exe.pxl', world=4, ink=60, par=24, corrupt=2.0, tools='pencil, eraser, picker, fill', colors='',
-      hint='Stay in the water. Fill red into the corruption by the core: one layer per fill.',
+g.put(2, 14, 'P').put(30, 14, 'S')
+level(g, name='glitch_exe.pxl', world=4, ink=60, par=30, corrupt=2.0, tools='pencil, eraser, picker, fill', colors='black',
+      hint='Burn the core with red, but keep moving: the boss poisons the pool you hide in.',
       intro_title='GLITCH.EXE',
       intro=['GLITCH.EXE seals the floppy disk until its core is burnt away. Its box holds it in, for now.',
-             'Corruption cannot enter water, so stay in the pool. Its spit splashes off water too.',
-             'Wait until the corruption around the core joins into one blob, then fill it with red.',
-             'Each fill burns one layer of the core, and it gets angrier every time.'],
-      bot=['pick 29 2', 'wait 4.5', 'fill 13 6 red', 'wait 3', 'fill 14 6 red', 'wait 2.5', 'fill 15 6 red',
-           'wait 1', 'auto 8'])
+             'Corruption cannot enter water, so hide in a pool. Fill red into the corruption by the core to burn a layer.',
+             'Each burn poisons your pool: it flashes, then drains. Run to the next pool before it does.',
+             'There is a pit before the last pool. Draw a bridge over it with the Pencil.'],
+      bot=['pick 29 2', 'line 19 15 24 15 black', 'wait 4.5', 'fill 13 6 red', 'until 15 1 j', 'wait 0.5',
+           'fill 14 6 red', 'until 27 1 j', 'wait 0.5', 'fill 15 6 red', 'wait 1', 'walk 1 4'])
 
 if __name__ == '__main__':
     write_all()

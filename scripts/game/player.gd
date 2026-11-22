@@ -65,7 +65,15 @@ const LEGS = {
 }
 const COLORS = {"k": Color("#23222e"), "w": Color("#ffffff"), "y": Color("#f2c14e")}
 
+## Pip's edge on the dark Glitch paper, a light rim, and the soft shadow under his feet.
+const RIM := Color(0.85, 0.8, 1.0, 0.9)
+const RIM_COLORS = {"k": RIM, "w": RIM, "y": RIM}
+const SHADOW := Color(0.0, 0.0, 0.0, 0.3)
+const SHADOW_DARK := Color(1.0, 0.24, 0.95, 0.3)
+
 var model: CanvasModel
+## Set by the game for the dark Glitch world, where the rim and a glowing shadow replace the dark ones.
+var dark_paper := false
 var goal_cell := Vector2i(-1, -1)
 var velocity := Vector2.ZERO
 var on_floor := false
@@ -356,7 +364,16 @@ func current_rows() -> Array:
 func _draw() -> void:
 	var k := _squash * 1.5
 	draw_set_transform(Vector2(SIZE.x * 0.5, SIZE.y), 0.0, Vector2(1.0 + k, 1.0 - k))
-	Px.sprite(self, Vector2(-SIZE.x * 0.5, -SIZE.y), current_rows(), COLORS, 1.0, facing < 0)
+	var rows := current_rows()
+	var top_left := Vector2(-SIZE.x * 0.5, -SIZE.y)
+	if on_floor and alive:
+		draw_rect(Rect2(top_left.x + 1, 0, SIZE.x - 2, 2), SHADOW_DARK if dark_paper else SHADOW)
+	if dark_paper:
+		for off in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			Px.sprite(self, top_left + off, rows, RIM_COLORS, 1.0, facing < 0)
+	else:
+		Px.sprite(self, top_left + Vector2(1, 1), rows, {"k": SHADOW, "w": SHADOW, "y": SHADOW}, 1.0, facing < 0)
+	Px.sprite(self, top_left, rows, COLORS, 1.0, facing < 0)
 	if _worried and alive and not won:
 		var drip := fmod(_anim_time * 2.0, 1.0)
 		var side := -SIZE.x * 0.5 - 3.0 if facing > 0 else SIZE.x * 0.5 + 1.0
