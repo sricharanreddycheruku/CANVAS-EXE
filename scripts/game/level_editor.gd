@@ -69,7 +69,7 @@ func show() -> void:
 
 
 func show_help() -> void:
-	game._open_dialog("Level editor", HELP, "info", resume)
+	game.menu.open_dialog("Level editor", HELP, "info", resume)
 
 
 func resume() -> void:
@@ -95,7 +95,7 @@ func handle_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("redo"):
 		game.tools.redo()
 	elif event.is_action_pressed("restart"):
-		game._ask_restart()
+		game.menu.ask_restart()
 	elif event.is_action_pressed("help"):
 		show_help()
 	elif event is InputEventKey and event.pressed and not event.is_echo():
@@ -172,7 +172,7 @@ func on_file_saved() -> void:
 	var confetti := [Mat.color(Mat.RED), Mat.color(Mat.GREEN), Mat.color(Mat.BLUE), Color("#f2c14e")]
 	game.fx.burst(Vector2(game.level.goal * CanvasModel.CELL) + Vector2(8, 8), confetti, 40, 180.0)
 	var used: int = game.history.max_ink - game.history.ink
-	game._open_dialog("File saved", [
+	game.menu.open_dialog("File saved", [
 		"Your file can be beaten!",
 		"Ink used: %d of %d   Time: %s" % [used, game.history.max_ink, LevelSelect._clock(game._level_time)],
 		"Ctrl+C in the editor copies it, so friends can play it.",

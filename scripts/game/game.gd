@@ -30,6 +30,8 @@ const JUMP_LOCK_TIME := 0.2
 const LEVEL_PATH := "res://levels/%02d.txt"
 const PIP_BITS = [Color("#ffffff"), Color("#23222e"), Color("#f2c14e")]
 const SHAKE_TIME := 0.25
+## Each burn on the boss freezes the action for a moment.
+const HIT_STOP := 0.3
 const WORLD_TRACKS = ["hills", "caves", "blocks", "glitch"]
 ## Folder shown before each file name in the file list and title card, one per world.
 const WORLD_DIRS = ["hills", "caves", "blocks", "glitch"]
@@ -119,20 +121,19 @@ var _jump_lock := 0.0
 var _death_token := 0
 var _deaths := 0
 var _intros_seen := {}
-var _after_dialog := Callable()
-var _after_cancel := Callable()
-var _after_controls := Callable()
 var _start_level := 0
 var _has_level_arg := false
 var _shot_path := ""
 var _shot_frames := 30
 var _held_actions: Array[String] = []
 var _frame_count := 0
+var _hit_stop := 0.0
 var _shake_time := 0.0
 var _shake_strength := 0.0
 ## Seconds of play in the current level (slowed time counts slowed), for the best-time record.
 var _level_time := 0.0
 var editor := LevelEditor.new(self)
+var menu := MenuRouter.new(self)
 var timelapse := Timelapse.new(self)
 
 
@@ -231,12 +232,12 @@ func _build_scene() -> void:
 	pause = PauseMenu.new()
 	pause.visible = false
 	add_child(pause)
-	pause.chosen.connect(_on_pause_chosen)
-	pause.slider_changed.connect(_on_slider_changed)
+	pause.chosen.connect(menu.on_pause_chosen)
+	pause.slider_changed.connect(menu.on_slider_changed)
 	controls = ControlsPanel.new()
 	controls.visible = false
 	add_child(controls)
-	controls.closed.connect(_on_controls_closed)
+	controls.closed.connect(menu.on_controls_closed)
 	transition = Transition.new()
 	transition.visible = false
 	transition.bg = Px.FACE
@@ -270,13 +271,13 @@ func _build_scene() -> void:
 	frame.color_pressed.connect(tools.select_color)
 	frame.undo_pressed.connect(tools.undo)
 	frame.redo_pressed.connect(tools.redo)
-	frame.restart_pressed.connect(_ask_restart)
-	frame.menu_item.connect(_on_menu_item)
+	frame.restart_pressed.connect(menu.ask_restart)
+	frame.menu_item.connect(menu.on_menu_item)
 	level_select.level_chosen.connect(go_to_level)
 	level_select.locked_clicked.connect(_on_locked_clicked)
 	level_select.editor_chosen.connect(editor.open_from_menu)
 	tools.marker_placed.connect(editor.on_marker_placed)
-	dialog.closed.connect(_on_dialog_closed)
+	dialog.closed.connect(menu.on_dialog_closed)
 
 
 func _parse_args() -> void:
@@ -333,6 +334,7 @@ func load_level(index: int) -> void:
 		level_index = clampi(index, 1, level_paths.size())
 		level = LevelLoader.load_file(level_paths[level_index - 1], errors)
 	_deaths = 0
+	_hit_stop = 0.0
 	if level_index != _solution_level or index == 0:
 		_solution_level = -1
 	for error in errors:
@@ -344,6 +346,7 @@ func load_level(index: int) -> void:
 	player.spawn(level.spawn)
 	rules = LevelRules.new(level, model)
 	view.world = level.world
+	player.dark_paper = level.world == 4
 	view.sketch = Sketches.build(level.cells, level.world, hash(level.file_name), [level.spawn, level.goal])
 	rules.step(model, player.rect(), 0.0)
 	bug_layer.bugs = rules.bugs
@@ -393,7 +396,8 @@ func show_intro() -> void:
 		frame.show_message(level.hint)
 		return
 	var title_text := level.intro_title if not level.intro_title.is_empty() else "How to play"
-	_open_dialog(title_text, level.intro, "info", _resume_play)
+	# The first level keeps its gap in view under the box.
+	menu.open_dialog(title_text, level.intro, "info", _resume_play, 36.0 if level_index == 1 else -1.0)
 
 
 func restart_level() -> void:
@@ -404,6 +408,7 @@ func show_title() -> void:
 	_enter_menu(State.TITLE)
 	title.visible = true
 	title.crowned = progress.gold_count() >= level_paths.size()
+	title.set_picture(_landscape_picture(), _restored_tiles())
 	Music.play("title")
 	frame.set_menu("welcome.pxl", "Welcome to CANVAS.EXE! Click anywhere or press Enter to start.")
 
@@ -519,6 +524,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if state != State.PLAY:
 		return
+	if _hit_stop > 0.0:
+		_hit_stop -= delta
+		return
 	var target := SLOWMO_SCALE if tools.is_stroking() else 1.0
 	time_scale = move_toward(time_scale, target, delta * SLOWMO_BLEND)
 	player.move_axis = Input.get_axis("move_left", "move_right")
@@ -540,7 +548,11 @@ func _show_events(events: Dictionary) -> void:
 		fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 8), [Mat.shade(Mat.CORE), Mat.color(Mat.GLITCH), Mat.color(Mat.RED)], 8, 120.0)
 	if not (events["burnt"] as Array).is_empty():
 		Sfx.play("burn", randf_range(0.9, 1.2))
-		_shake(3.0)
+		if rules.core_start() > 0:
+			_shake(6.0)
+			_hit_stop = HIT_STOP
+		else:
+			_shake(3.0)
 		glitch_layer.flash = 0.15
 		glitch_layer.hurt = 0.5
 		if rules.core_start() > 0 and glitch_layer.dying < 0.0 and glitch_layer.since_said() > 1.2:
@@ -558,11 +570,16 @@ func _show_events(events: Dictionary) -> void:
 		glitch_layer.tear = GlitchLayer.TEAR_TIME
 		glitch_layer.say(GlitchLayer.PHASE_LINES[events["phase"]])
 		if events["phase"] == 2:
-			frame.show_message("GLITCH.EXE spits corruption now! Stay under water, then burn the next layer.")
+			frame.show_message("It poisons your pool and spits now! Run to the next pool before it drains.")
 		else:
-			frame.show_message("Last layer! It spits and spreads faster now. Burn it!")
+			frame.show_message("Last layer! Cross to the last pool, then burn it!")
 	if events["spat"]:
 		Sfx.play("glitch", 1.8, -6.0)
+	if not (events["drained"] as Array).is_empty():
+		Sfx.play("swim", 0.5)
+		_shake(3.0)
+		for cell in events["drained"]:
+			fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 8), [Mat.color(Mat.BLUE), Color.WHITE], 4, 70.0)
 	for cell in events["landed"]:
 		fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 8), [Mat.shade(Mat.CORE), Mat.color(Mat.GLITCH)], 12, 110.0)
 		Sfx.play("crunch", 0.7)
@@ -632,7 +649,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.is_action_pressed("redo"):
 				tools.redo()
 			elif event.is_action_pressed("restart"):
-				_ask_restart()
+				menu.ask_restart()
 			elif event.is_action_pressed("help"):
 				show_intro()
 			elif event.is_action_pressed("solution"):
@@ -651,7 +668,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.is_action_pressed("prev_level"):
 				go_to_level(level_index - 1, 0.5)
 			elif event.is_action_pressed("back"):
-				_open_pause()
+				menu.open_pause()
 			else:
 				for i in ToolController.TOOLS.size():
 					if event.is_action_pressed("tool_%d" % (i + 1)):
@@ -691,7 +708,7 @@ func _on_ink_short(needed: int, have: int, is_fill: bool) -> void:
 	if not is_fill:
 		frame.show_message("Out of ink! Press Z to undo an edit and get its ink back.", true)
 		return
-	_open_dialog("Error", [
+	menu.open_dialog("Error", [
 		"Out of ink!",
 		"This fill needs %d ink, you have %d." % [needed, have],
 		"Fills spread to every connected pixel. Close the area off first?",
@@ -800,8 +817,8 @@ func _on_locked_clicked(index: int) -> void:
 	if index < 1 or index > level_paths.size():
 		return
 	tools.cancel()
-	_confirm("Locked file", ["%s is locked until the file before it is saved." % level_names[index - 1].get_file(),
-			"Open it anyway?"], "Open", go_to_level.bind(index, 0.5), _back_to(state))
+	menu.confirm("Locked file", ["%s is locked until the file before it is saved." % level_names[index - 1].get_file(),
+			"Open it anyway?"], "Open", go_to_level.bind(index, 0.5), menu.back_to(state))
 
 
 ## G: shows or hides the level's solution. Seeing it costs the gold floppy for this file.
@@ -885,15 +902,24 @@ func _on_level_saved() -> void:
 func attach_restored_picture() -> void:
 	if level_index < 1 or level_paths.size() != Landscape.TILES:
 		return
+	dialog.attach_picture(_landscape_picture(), _restored_tiles(), _restored_tile)
+	_restored_tile = -1
+
+
+func _landscape_picture() -> ImageTexture:
 	if _landscape_tex == null:
 		_landscape_tex = ImageTexture.create_from_image(Landscape.make())
+	return _landscape_tex
+
+
+## Which tiles of the drawing are back: one per saved file.
+func _restored_tiles() -> Array[bool]:
 	var back: Array[bool] = []
 	back.resize(Landscape.TILES)
 	for i in range(1, level_paths.size() + 1):
 		if progress.is_cleared(i):
 			back[Landscape.tile_for_level(i)] = true
-	dialog.attach_picture(_landscape_tex, back, _restored_tile)
-	_restored_tile = -1
+	return back
 
 
 func _gold_line(gold: bool, had_gold: bool) -> String:
@@ -924,177 +950,6 @@ func _show_ending() -> void:
 			"floppy" if golds == 1 else "floppies"]
 	Music.play("ending")
 	frame.set_menu("THE END", "Every file is saved. Press Enter to open the file list.")
-
-
-## Esc during play: resume, restart, the file list, home, volume bars and controls.
-func _open_pause(keep_index := false) -> void:
-	state = State.PAUSE
-	tools.enabled = false
-	tools.cancel()
-	pause.open(_pause_items(), keep_index)
-
-
-func _pause_items() -> Array:
-	return [
-		{"id": "resume", "label": "Resume"},
-		{"id": "restart", "label": "Restart level"},
-		{"id": "files", "label": "Open file list"},
-		{"id": "home", "label": "Main menu"},
-		{"id": "music", "label": "Music", "value": progress.music_volume},
-		{"id": "sound", "label": "Sound", "value": progress.sound_volume},
-		{"id": "shake", "label": "Screen shake", "value": progress.shake},
-		{"id": "controls", "label": "Controls"},
-	]
-
-
-func _on_pause_chosen(id: String) -> void:
-	match id:
-		"resume":
-			_resume_play()
-		"restart":
-			_ask_restart(_open_pause.bind(true))
-		"files":
-			show_level_select()
-		"home":
-			show_title()
-		"controls":
-			show_controls(_open_pause.bind(true))
-
-
-func _on_slider_changed(id: String, value: int) -> void:
-	match id:
-		"music":
-			progress.set_music_volume(value)
-			Music.set_volume(value)
-		"sound":
-			progress.set_sound_volume(value)
-			Sfx.set_volume(value)
-			Sfx.play("click")
-		"shake":
-			progress.set_shake(value)
-			_shake(3.0)
-
-
-## The keycap controls panel; `after` runs when it closes.
-func show_controls(after: Callable) -> void:
-	state = State.DIALOG
-	tools.enabled = false
-	_after_controls = after
-	controls.open(CONTROL_ROWS)
-
-
-func _on_controls_closed() -> void:
-	var after := _after_controls
-	_after_controls = Callable()
-	if after.is_valid():
-		after.call()
-
-
-## File / Edit / Help entries and the title-bar boxes. They work on every screen; anything that
-## opens a panel returns to the screen it came from.
-func _on_menu_item(id: String) -> void:
-	var back := _back_to(state)
-	match id:
-		"levels":
-			show_level_select()
-		"restart":
-			_ask_restart()
-		"home":
-			show_title()
-		"quit":
-			tools.cancel()
-			_confirm("Exit", ["Close CANVAS.EXE? Saved files stay saved."], "Exit",
-					get_tree().quit, back)
-		"undo":
-			tools.undo()
-		"redo":
-			tools.redo()
-		"controls":
-			show_controls(back)
-		"solution":
-			if state == State.PLAY:
-				toggle_solution()
-			else:
-				frame.show_message("Open a file first, then Help > Show solution.")
-		"howto":
-			if state == State.PLAY:
-				show_intro()
-			elif state == State.EDIT:
-				editor.show_help()
-		"editor":
-			editor.open_from_menu()
-		"trophies":
-			tools.cancel()
-			var lines := []
-			for entry in Trophies.LIST:
-				lines.append("%s %s - %s" % ["[X]" if progress.has_trophy(entry[0]) else "[ ]", entry[1], entry[2]])
-			_open_dialog("Trophies  %d / %d" % [progress.trophy_count(), Trophies.LIST.size()], lines, "info", back)
-		"about":
-			tools.cancel()
-			_award("about")
-			var golds := progress.gold_count()
-			_open_dialog("About CANVAS.EXE", [
-				"CANVAS.EXE  version 1.0",
-				"A platformer inside a paint program.",
-				"Made for Synergy '26 Game Dev",
-				"by team lowfps:",
-				"Sricharan Reddy, Kartheek.",
-				"Theme: Pixelated Game.",
-				"Art, sound and music: all in code.",
-				"Files saved: %d of %d   Gold: %d" % [progress.cleared_count(), level_paths.size(), golds],
-			], "pip", back)
-		"minimize":
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)
-		"fullscreen":
-			_toggle_fullscreen()
-
-
-## A callable that returns to `previous` after a panel closes.
-func _back_to(previous: State) -> Callable:
-	if previous == State.PLAY:
-		return _resume_play
-	if previous == State.EDIT:
-		return editor.resume
-	return func() -> void: state = previous
-
-
-## R or the Restart button: ask first, so a stray key doesn't throw the level away.
-func _ask_restart(back := Callable()) -> void:
-	if state == State.EDIT:
-		tools.cancel()
-		_confirm("New file?", ["Start again from a blank file? This drawing is lost."], "New",
-				editor.new_file, editor.resume)
-		return
-	if state != State.PLAY and state != State.PAUSE:
-		return
-	tools.cancel()
-	_confirm("Restart level?", ["Reload this file from the start? Your edits are lost."],
-			"Restart", go_to_level.bind(level_index, 0.35), back if back.is_valid() else _resume_play)
-
-
-func _open_dialog(title_text: String, lines: Array, icon: String, after: Callable) -> void:
-	state = State.DIALOG
-	tools.enabled = false
-	_after_dialog = after
-	_after_cancel = after
-	dialog.open(title_text, lines.filter(func(line): return line != ""), icon)
-
-
-## A Yes / No question: `on_yes` runs for the first button, `on_no` for the other.
-func _confirm(title_text: String, lines: Array, yes_label: String, on_yes: Callable, on_no: Callable) -> void:
-	state = State.DIALOG
-	tools.enabled = false
-	_after_dialog = on_yes
-	_after_cancel = on_no
-	dialog.open(title_text, lines, "ask", [yes_label, "Cancel"])
-
-
-func _on_dialog_closed() -> void:
-	var after := _after_dialog if dialog.choice == 0 else _after_cancel
-	_after_dialog = Callable()
-	_after_cancel = Callable()
-	if after.is_valid():
-		after.call()
 
 
 func _resume_play() -> void:

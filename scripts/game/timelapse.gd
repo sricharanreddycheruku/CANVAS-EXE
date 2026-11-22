@@ -52,13 +52,13 @@ func finish(final_cells: PackedByteArray, box_lines: Array) -> void:
 ## The "File saved" box. With edits to show it also offers a timelapse of them.
 func open_saved_dialog() -> void:
 	if _steps.is_empty():
-		game._open_dialog("File saved", lines, "save", game._on_saved_ok)
+		game.menu.open_dialog("File saved", lines, "save", game._on_saved_ok)
 		game.attach_restored_picture()
 		return
 	game.state = game.State.DIALOG
 	game.tools.enabled = false
-	game._after_dialog = game._on_saved_ok
-	game._after_cancel = start
+	game.menu.after_dialog = game._on_saved_ok
+	game.menu.after_cancel = start
 	game.dialog.open("File saved", lines.filter(func(line): return line != ""), "save", ["OK", "Timelapse"])
 	game.dialog.cancel_index = 0
 	game.attach_restored_picture()
