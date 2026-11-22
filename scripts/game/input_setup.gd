@@ -1,0 +1,37 @@
+class_name InputSetup
+extends RefCounted
+## Registers the game's input actions in code, so project.godot stays short and readable.
+## Physical key codes keep WASD in the same place on every keyboard layout.
+
+const ACTIONS = {
+	"move_left": [KEY_A, KEY_LEFT],
+	"move_right": [KEY_D, KEY_RIGHT],
+	"jump": [KEY_W, KEY_UP, KEY_SPACE],
+	"undo": [KEY_Z],
+	"redo": [KEY_Y],
+	"restart": [KEY_R],
+	"tool_1": [KEY_1],
+	"tool_2": [KEY_2],
+	"tool_3": [KEY_3],
+	"tool_4": [KEY_4],
+	"tool_5": [KEY_5],
+	"next_level": [KEY_N],
+	"prev_level": [KEY_P],
+	"help": [KEY_H, KEY_F1],
+	"solution": [KEY_G],
+	"menu_up": [KEY_UP, KEY_W],
+	"menu_down": [KEY_DOWN, KEY_S],
+	"confirm": [KEY_ENTER, KEY_KP_ENTER],
+	"back": [KEY_ESCAPE],
+}
+
+
+static func register() -> void:
+	for action in ACTIONS:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		for key in ACTIONS[action]:
+			var event := InputEventKey.new()
+			event.physical_keycode = key
+			InputMap.action_add_event(action, event)
