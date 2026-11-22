@@ -12,15 +12,21 @@ const WAVE := Color("#d8ecff")
 const PULSE := Color("#fffbe6")
 
 ## Paper colour per world (0 = menus and title).
-const PAPERS = [Color("#f6f1e4"), Color("#f7f2e3"), Color("#ebe1cd"), Color("#eef0f3"), Color("#f3ecf5")]
+const PAPERS = [Color("#f6f1e4"), Color("#f7f2e3"), Color("#ebe1cd"), Color("#eef0f3"), Color("#120e26")]
+## The Glitch world is dark, so its grid is light and its black ink gets a bright edge.
+const GRID_DARK := Color(0.62, 0.5, 1.0, 0.09)
+const INK_EDGE := Color("#b9a8ff")
+const INK_BODY := Color("#2f2b4e")
+const GLITCH_EDGE := Color("#ff3df2")
+const GLOW_NEON = [Color(1.0, 0.24, 0.95), Color(0.25, 0.9, 1.0), Color(0.75, 0.55, 1.0)]
 ## Ground colours per world: body, hatch, light edge, dark edge, accent (+ two accent shades).
 ## World 0 uses the plain locked look.
 const TERRAIN = [
 	[],
-	[Color("#a89c88"), Color("#9a8e7a"), Color("#c8bda8"), Color("#5e5446"), Color("#6aa84f"), Color("#4c8a37"), Color("#9bd47a")],
-	[Color("#8a837c"), Color("#7d766f"), Color("#ada59c"), Color("#4f4a46"), Color("#6fd3e0"), Color("#3f9fb0"), Color("#d8fbff")],
-	[Color("#9aa3b5"), Color("#8e97a9"), Color("#cbd2df"), Color("#5f6778"), Color("#e6e9ef")],
-	[Color("#8a85a0"), Color("#7e7994"), Color("#bab5ce"), Color("#4e4962"), Color("#ff3df2")],
+	[Color("#a89c88"), Color("#9a8e7a"), Color("#c8bda8"), Color("#403628"), Color("#3f9f2c"), Color("#2f7d1f"), Color("#86d65c")],
+	[Color("#8a837c"), Color("#7d766f"), Color("#ada59c"), Color("#322e2b"), Color("#22c4de"), Color("#1789a3"), Color("#c4f7ff")],
+	[Color("#9aa3b5"), Color("#8e97a9"), Color("#cbd2df"), Color("#3a4254"), Color("#e8683a")],
+	[Color("#0b0918"), Color("#171230"), Color("#6e4fd8"), Color("#c26bff"), Color("#ff3df2")],
 ]
 const UP := Vector2i(0, -1)
 const DOWN := Vector2i(0, 1)
@@ -150,10 +156,32 @@ func _draw() -> void:
 				_draw_ground(c, at)
 			else:
 				draw_cell(self, at, m, model.powered.has(c) or model.open_doors.has(c))
+				if world == 4:
+					_draw_neon_edge(c, at, m)
+	var grid := GRID_DARK if world == 4 else GRID_COLOR
 	for x in range(1, CanvasModel.W):
-		draw_rect(Rect2(x * CanvasModel.CELL, 0, 1, size.y), GRID_COLOR)
+		draw_rect(Rect2(x * CanvasModel.CELL, 0, 1, size.y), grid)
 	for y in range(1, CanvasModel.H):
-		draw_rect(Rect2(0, y * CanvasModel.CELL, size.x, 1), GRID_COLOR)
+		draw_rect(Rect2(0, y * CanvasModel.CELL, size.x, 1), grid)
+
+
+## On the dark paper of the Glitch world black ink is lightened and edged in lavender, and
+## corruption is edged in neon, so both still read against the paper. Edges only where the
+## neighbouring pixel is something else.
+func _draw_neon_edge(c: Vector2i, at: Vector2, m: int) -> void:
+	var edge: Color
+	if m == Mat.BLACK:
+		_dot(at, 0, 0, 16, 16, INK_BODY)
+		_dot(at, 2, 2, 2, 2, Mat.shade(m))
+		edge = INK_EDGE
+	elif m == Mat.GLITCH:
+		edge = GLITCH_EDGE
+	else:
+		return
+	for side in [[UP, Rect2i(0, 0, 16, 2)], [DOWN, Rect2i(0, 14, 16, 2)], [LEFT, Rect2i(0, 0, 2, 16)], [RIGHT, Rect2i(14, 0, 2, 16)]]:
+		if model.get_cell(c + side[0]) != m:
+			var r: Rect2i = side[1]
+			_dot(at, r.position.x, r.position.y, r.size.x, r.size.y, edge)
 
 
 ## True where the ground continues: a locked pixel, or the edge of the canvas.
@@ -220,7 +248,7 @@ func _draw_ground(c: Vector2i, at: Vector2) -> void:
 				var py := 2 + (h >> 4) % 6 * 2
 				_dot(at, 2 + (h >> 7) % 3 * 2, py, 6 + (h >> 9) % 3 * 2, 2, Color(accent, 0.55))
 			for py in range(1, 16, 4):
-				_dot(at, 0, py, 16, 1, Color(dark, 0.25))
+				_dot(at, 0, py, 16, 1, Color(light, 0.2))
 	# Outline where the ground meets anything else, so each shape reads like a drawn outline.
 	if left_open:
 		_dot(at, 0, 0, 2, 16, dark)
@@ -255,7 +283,7 @@ func _draw_grass(at: Vector2, h: int, t: Array, left_open: bool, right_open: boo
 
 
 ## Behind the pixels: the paper, then a pale picture for the world with a little slow motion.
-## It stays pale so it never reads as part of the level.
+## It stays faint so it never reads as part of the level.
 func _draw_back(ci: CanvasItem) -> void:
 	var size := Vector2(CanvasModel.W, CanvasModel.H) * CanvasModel.CELL
 	_back_rect(ci, Rect2(Vector2.ZERO, size), PAPERS[world])
@@ -303,17 +331,40 @@ func _draw_back(ci: CanvasItem) -> void:
 					_back_rect(ci, Rect2(r.position + Vector2(0, r.size.y - 2), Vector2(r.size.x, 2)), Color(0.3, 0.35, 0.5, 0.12))
 					_back_rect(ci, Rect2(r.position + Vector2(r.size.x - 2, 0), Vector2(2, r.size.y)), Color(0.3, 0.35, 0.5, 0.12))
 		4:
-			# The Glitch: a purple tint, scanlines and torn rows that jump every few frames.
-			_back_rect(ci, Rect2(Vector2.ZERO, size), Color(0.35, 0.1, 0.45, 0.06))
-			for y in range(0, int(size.y), 4):
-				_back_rect(ci, Rect2(0, y, size.x, 1), Color(0.2, 0.05, 0.3, 0.08))
-			var tick := int(_time * 5.0)
-			for i in 7:
-				var hh := absi(hash(Vector2i(i, tick / (2 + i % 3))))
-				var y := (hh >> 4) % int(size.y)
-				_back_rect(ci, Rect2(hh % int(size.x), y, 40 + (hh >> 8) % 80, 2 + i % 2 * 2), Color(0.8, 0.2, 0.9, 0.13))
+			_draw_glitch_back(ci, size)
 	if sketch != null:
 		ci.draw_texture(sketch, Vector2.ZERO)
+
+
+## The Glitch world: dark paper with faint scanlines, a slow bright band rolling down, ghost
+## windows that flicker, and torn rows and static that jump every few frames.
+func _draw_glitch_back(ci: CanvasItem, size: Vector2) -> void:
+	for y in range(0, int(size.y), 4):
+		_back_rect(ci, Rect2(0, y, size.x, 1), Color(0.6, 0.4, 1.0, 0.05))
+	var band := fposmod(_time * 28.0, size.y + 60.0) - 30.0
+	_back_rect(ci, Rect2(0, band, size.x, 24), Color(0.5, 0.25, 0.9, 0.05))
+	_back_rect(ci, Rect2(0, band + 24, size.x, 2), Color(0.85, 0.5, 1.0, 0.12))
+	var tick := int(_time * 5.0)
+	for i in 9:
+		var hh := absi(hash(Vector2i(i + 40, tick / 6)))
+		var r := Rect2((hh % 24) * 20.0, ((hh >> 5) % 14) * 20.0, 40.0, 20.0)
+		if (hh >> 9) % 3 != 0:
+			_back_rect(ci, r, Color(0.45, 0.2, 0.85, 0.07))
+			_back_rect(ci, Rect2(r.position, Vector2(r.size.x, 2)), Color(0.8, 0.5, 1.0, 0.12))
+	for i in 8:
+		var hh := absi(hash(Vector2i(i, tick / (2 + i % 3))))
+		var y := (hh >> 4) % int(size.y)
+		var w := 40 + (hh >> 8) % 80
+		var x := hh % int(size.x)
+		var col: Color = GLOW_NEON[i % 2]
+		_back_rect(ci, Rect2(x, y, w, 2 + i % 2 * 2), Color(col, 0.2))
+		_back_rect(ci, Rect2(x, y, w, 1), Color(col, 0.35))
+		_back_rect(ci, Rect2(x + 4, y + 3, w, 1), Color(GLOW_NEON[(i + 1) % 2], 0.18))
+	var spark := int(_time * 12.0)
+	for i in 36:
+		var hh := absi(hash(Vector3i(i, spark / (1 + i % 3), 7)))
+		var col: Color = GLOW_NEON[hh % 3]
+		_back_rect(ci, Rect2((hh >> 3) % int(size.x / 2.0) * 2, (hh >> 12) % int(size.y / 2.0) * 2, 2, 2), Color(col, 0.35))
 
 
 ## Backdrop shapes that drift past the canvas edge are cut there, so they never spill onto the frame.
@@ -328,6 +379,8 @@ func _draw_front(ci: CanvasItem) -> void:
 	if model == null:
 		return
 	var frame := int(_time * 8.0)
+	if world == 4:
+		_draw_vignette(ci)
 	for y in CanvasModel.H:
 		for x in CanvasModel.W:
 			var c := Vector2i(x, y)
@@ -349,3 +402,15 @@ func _draw_front(ci: CanvasItem) -> void:
 				Mat.YELLOW:
 					if model.powered.has(c) and (frame + x + y) % 4 == 0:
 						ci.draw_rect(Rect2(at + Vector2(5, 5), Vector2(6, 6)), PULSE)
+
+
+## Dark stepped rings closing in from the canvas edge, the moody frame of the Glitch world.
+func _draw_vignette(ci: CanvasItem) -> void:
+	var size := Vector2(CanvasModel.W, CanvasModel.H) * CanvasModel.CELL
+	for i in 6:
+		var w := 8.0 * (i + 1)
+		var col := Color(0.02, 0.0, 0.08, 0.1)
+		ci.draw_rect(Rect2(0, 0, size.x, w), col)
+		ci.draw_rect(Rect2(0, size.y - w, size.x, w), col)
+		ci.draw_rect(Rect2(0, w - 8.0, w, size.y - 2.0 * w + 16.0), col)
+		ci.draw_rect(Rect2(size.x - w, w - 8.0, w, size.y - 2.0 * w + 16.0), col)

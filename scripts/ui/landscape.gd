@@ -40,6 +40,9 @@ const TILE_COLS := 7
 const TILE_ROWS := 3
 const TILES := TILE_COLS * TILE_ROWS
 
+## The glitch static that covers the pieces of the picture that are not back yet.
+const STATIC = [Color("#3a1a4a"), Color("#5b2a78"), Color("#8a3aa8"), Color("#2a1236")]
+
 ## Where the house and the tree stand.
 const HOUSE_X := 92
 const TREE_X := 68
@@ -83,6 +86,19 @@ static func tile_rect(tile: int) -> Rect2i:
 	var x0 := col * W / TILE_COLS
 	var y0 := row * H / TILE_ROWS
 	return Rect2i(x0, y0, (col + 1) * W / TILE_COLS - x0, (row + 1) * H / TILE_ROWS - y0)
+
+
+## Glitch static over a tile, from picture row `from` of the tile down, at `k` screen pixels per picture
+## pixel. Nothing is drawn at or below picture row `limit`. `frame` changes the pattern.
+static func draw_static(ci: CanvasItem, at: Vector2, k: int, tile: int, frame: int, from := 0, limit := H) -> void:
+	var r := tile_rect(tile)
+	for y in range(from, r.size.y, 2):
+		if r.position.y + y >= limit:
+			break
+		for x in range(0, r.size.x, 2):
+			var h := absi(hash(Vector3i(r.position.x + x, r.position.y + y, frame)))
+			var cell := Vector2(mini(2, r.size.x - x), mini(2, r.size.y - y)) * k
+			ci.draw_rect(Rect2(at + Vector2(r.position.x + x, r.position.y + y) * k, cell), STATIC[h % STATIC.size()])
 
 
 ## The top row of the front hill at column x.

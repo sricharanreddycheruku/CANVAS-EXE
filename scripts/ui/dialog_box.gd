@@ -39,15 +39,18 @@ var _tiles_back: Array[bool] = []
 var _new_tile := -1
 var _picture_time := 0.0
 var _tile_sound := false
+var _pop_sound := false
 const PICTURE_GAP := 18
 ## The drawing is shown at 2x so its pixels read clearly.
 const PICTURE_SCALE := 2
-const STATIC = [Color("#3a1a4a"), Color("#5b2a78"), Color("#8a3aa8"), Color("#2a1236")]
 const TILE_DELAY := 0.25
 const TILE_WIPE := 0.45
+## The new tile pops (a gold frame that shrinks onto it) once it is whole.
+const TILE_POP := 0.6
 
 
-func open(title: String, lines: Array, icon := "info", buttons: Array = ["OK"]) -> void:
+## `top_y` >= 0 puts the box there instead of the middle, to keep part of the level in view.
+func open(title: String, lines: Array, icon := "info", buttons: Array = ["OK"], top_y := -1.0) -> void:
 	_title = title
 	_icon = icon
 	_buttons = buttons
@@ -59,6 +62,8 @@ func open(title: String, lines: Array, icon := "info", buttons: Array = ["OK"]) 
 		_lines.append_array(PixelFont.wrap(line, MAX_CHARS))
 	var height := 52 + _lines.size() * PixelFont.LINE_HEIGHT + 14
 	_box = Rect2((SCREEN_CENTER - Vector2(WIDTH, height) / 2.0).round(), Vector2(WIDTH, height))
+	if top_y >= 0.0:
+		_box.position.y = top_y
 	is_open = true
 	visible = true
 	_save_t = INF
@@ -74,6 +79,7 @@ func attach_picture(picture: Texture2D, tiles_back: Array[bool], new_tile: int) 
 	_new_tile = new_tile
 	_picture_time = 0.0
 	_tile_sound = false
+	_pop_sound = false
 	var height := _box.size.y + picture.get_height() * PICTURE_SCALE + PICTURE_GAP
 	_box = Rect2((SCREEN_CENTER - Vector2(WIDTH, height) / 2.0).round(), Vector2(WIDTH, height))
 	queue_redraw()
@@ -98,6 +104,9 @@ func _process(delta: float) -> void:
 			if _new_tile >= 0 and not _tile_sound and _picture_time >= TILE_DELAY:
 				_tile_sound = true
 				Sfx.play("pick", 1.3)
+			if _new_tile >= 0 and not _pop_sound and _picture_time >= TILE_DELAY + TILE_WIPE:
+				_pop_sound = true
+				Sfx.play("gold", 1.6, -8.0)
 		queue_redraw()
 	if not is_open or _save_t > SAVE_TIME + STAMP_TIME + 0.1:
 		return
@@ -246,18 +255,24 @@ func _draw_picture() -> void:
 			continue
 		# Glitch static over the part of the tile that is not back yet (the wipe runs top to bottom).
 		var from := int(r.size.y * wipe) if shown else 0
-		for y in range(from, r.size.y, 2):
-			for x in range(0, r.size.x, 2):
-				var h := absi(hash(Vector3i(r.position.x + x, r.position.y + y, frame)))
-				var c: Color = STATIC[h % STATIC.size()]
-				var cell := Vector2(mini(2, r.size.x - x), mini(2, r.size.y - y)) * k
-				draw_rect(Rect2(at + Vector2(r.position.x + x, r.position.y + y) * k, cell), c)
+		Landscape.draw_static(self, at, k, tile, frame, from)
 		if shown and wipe > 0.0:
 			draw_rect(Rect2(at + Vector2(r.position.x, r.position.y + from) * k - Vector2(0, 2), Vector2(r.size.x * k, 4)), Color.WHITE)
+	_draw_pop(at, k)
 	var caption := "The drawing: %d of %d pieces back" % [back, Landscape.TILES]
 	if back >= Landscape.TILES:
 		caption = "The drawing is whole again!"
 	PixelFont.draw_centered(self, _box.get_center().x, at.y + size.y + 5, caption, Px.TEXT_DIM)
+
+
+func _draw_pop(at: Vector2, k: int) -> void:
+	var p := (_picture_time - TILE_DELAY - TILE_WIPE) / TILE_POP
+	if _new_tile < 0 or p < 0.0 or p > 1.0:
+		return
+	var r := Landscape.tile_rect(_new_tile)
+	var area := Rect2(at + Vector2(r.position) * k, Vector2(r.size) * k)
+	draw_rect(area, Color(1, 1, 1, 0.5 * (1.0 - p)))
+	Px.outline(self, area.grow(1 + 8.0 * (1.0 - p)), Color("#f2c14e"), 2.0)
 
 
 func _draw_save_bar() -> void:
@@ -270,10 +285,10 @@ func _draw_save_bar() -> void:
 		draw_rect(Rect2(bar.position + Vector2(2 + i * w + 1, 2), Vector2(w - 2, bar.size.y - 4)), Px.NAVY)
 
 
-## A big gold floppy that falls onto the top right corner of the box and settles.
+## A big gold floppy that falls onto the top right corner of the box and settles, clear of the text.
 func _draw_stamp() -> void:
 	var k := clampf((_save_t - SAVE_TIME) / STAMP_TIME, 0.0, 1.0)
 	var scale := lerpf(6.0, 2.0, k * k)
 	var size := Vector2(14, 14) * scale
-	var center := Vector2(_box.end.x - 10, _box.position.y + 14)
+	var center := Vector2(_box.end.x - 4, _box.position.y + 1)
 	GoalIcon.draw_icon(self, (center - size / 2.0).round(), scale, true)

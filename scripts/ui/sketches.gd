@@ -11,8 +11,10 @@ const UNIT := 2
 const UW := CanvasModel.W * CanvasModel.CELL / UNIT
 const UH := CanvasModel.H * CanvasModel.CELL / UNIT
 
-const LINE := Color(0.24, 0.22, 0.30, 0.38)
-const GLITCH_LINE := Color(0.55, 0.15, 0.62, 0.40)
+const LINE := Color(0.20, 0.18, 0.27, 0.5)
+const GLITCH_LINE := Color(1.0, 0.35, 0.95, 0.5)
+## Pencil on the dark Glitch paper is light.
+const GLITCH_PENCIL := Color(0.78, 0.72, 1.0, 0.4)
 const GLITCH_WASH := [Color(1.0, 0.24, 0.95, 0.16), Color(0.25, 0.85, 0.95, 0.16)]
 
 ## Rows of a doodle: '#' pencil line, 'a' and 'b' the two colour washes, anything else empty.
@@ -336,7 +338,9 @@ static func _paint(img: Image, stamp: Dictionary, scale: int, at: Vector2i, worl
 			var col: Color
 			match ch:
 				"#":
-					col = GLITCH_LINE if glitch and shift != 0 else LINE
+					col = LINE
+					if glitch:
+						col = GLITCH_LINE if shift != 0 else GLITCH_PENCIL
 				"a":
 					col = wash[0]
 				"b":

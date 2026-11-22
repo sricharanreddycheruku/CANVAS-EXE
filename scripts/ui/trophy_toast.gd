@@ -4,12 +4,15 @@ extends Node2D
 const BOX := Rect2(452, 300, 180, 32)
 const SLIDE := 0.25
 const HOLD := 2.6
+## The screen is clear for a moment between two toasts.
+const GAP := 0.3
 const GOLD := Color("#f2c14e")
 const GOLD_SHADE := Color("#b07d12")
 
 var _queue: Array[String] = []
 var _name := ""
 var _t := -1.0
+var _gap := 0.0
 
 
 func _init() -> void:
@@ -20,8 +23,17 @@ func _init() -> void:
 ## Shows `trophy_name`, after any toast already on screen.
 func push(trophy_name: String) -> void:
 	_queue.append(trophy_name)
-	if _t < 0.0:
+	if _t < 0.0 and _gap <= 0.0:
 		_next()
+
+
+## The trophy on screen now, or "".
+func showing() -> String:
+	return _name if _t >= 0.0 else ""
+
+
+func pending() -> int:
+	return _queue.size()
 
 
 func _next() -> void:
@@ -37,11 +49,19 @@ func _next() -> void:
 
 
 func _process(delta: float) -> void:
+	if _gap > 0.0:
+		_gap -= delta
+		if _gap <= 0.0:
+			_next()
+		return
 	if _t < 0.0:
 		return
 	_t += delta
 	if _t >= SLIDE * 2.0 + HOLD:
-		_next()
+		_t = -1.0
+		visible = false
+		if not _queue.is_empty():
+			_gap = GAP
 		return
 	queue_redraw()
 
