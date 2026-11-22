@@ -1,0 +1,34 @@
+; Engine configuration file.
+; Input actions are registered in code (scripts/game/input_setup.gd) to keep this file short.
+
+config_version=5
+
+[application]
+
+config/name="CANVAS.EXE"
+config/description="A puzzle-platformer inside a retro pixel-paint program. Your paint tools are your powers."
+run/main_scene="res://scenes/main.tscn"
+config/features=PackedStringArray("4.7")
+boot_splash/bg_color=Color(0.137, 0.133, 0.18, 1)
+boot_splash/show_image=false
+
+[autoload]
+
+Sfx="*res://scripts/audio/sfx.gd"
+Music="*res://scripts/audio/music.gd"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="viewport"
+window/stretch/scale_mode="integer"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true

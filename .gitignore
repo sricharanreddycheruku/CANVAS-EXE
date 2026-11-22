@@ -1,0 +1,11 @@
+# Godot
+.godot/
+*.tmp
+*.translation
+
+# Exports
+build/
+
+# Local tooling
+.build/
+__pycache__/
