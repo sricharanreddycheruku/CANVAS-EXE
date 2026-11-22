@@ -1,0 +1,34 @@
+name: pick_a_colour.pxl
+world: 1
+ink: 3
+par: 1
+tools: pencil, picker
+colors: 
+hint: Right-click the green pixel to pick it up, then draw a spring in the dip.
+intro_title: Colours are materials
+intro: You can only draw colours you own. Right-click any coloured pixel to pick it up.
+intro: Green is a spring: stand on it and it throws you high into the air.
+intro: Pick up the green pixel in the sky, then pencil a spring into the dip by the cliff.
+bot: pick 4 5
+bot: pencil 12 12 green
+bot: until 12 1
+bot: auto 8
+---
+................................
+................................
+................................
+................................
+................................
+....G.......................S...
+..............XXXXXXXXXXXXXXXXXX
+..............XXXXXXXXXXXXXXXXXX
+..............XXXXXXXXXXXXXXXXXX
+..............XXXXXXXXXXXXXXXXXX
+..............XXXXXXXXXXXXXXXXXX
+..P...........XXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXX.XXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX

@@ -1,0 +1,33 @@
+name: cave_in.pxl
+world: 2
+ink: 12
+par: 10
+tools: pencil, eraser, picker, fill
+colors: black
+hint: Bridge the hole, then deal with the hot pool and its bugs. Gold: 10 ink.
+intro_title: Cave in
+intro: World 2 exam. A hole, a hot pool and two hungry bugs.
+intro: Water drowns bugs. Water is also something you can swim through.
+bot: line 10 12 15 12 black
+bot: pick 5 4
+bot: fill 21 12 blue
+bot: auto 10
+---
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+................................
+................................
+.....B..........................
+................................
+................................
+................................
+................................
+................................
+................................
+..P.................b...q....S..
+XXXXXXXXXX......XXXRRRRRRRXXXXXX
+XXXXXXXXXX......XXXRRRRRRRXXXXXX
+XXXXXXXXXX......XXXXXXXXXXXXXXXX
+XXXXXXXXXXRRRRRRXXXXXXXXXXXXXXXX
+XXXXXXXXXXRRRRRRXXXXXXXXXXXXXXXX
+XXXXXXXXXXRRRRRRXXXXXXXXXXXXXXXX

@@ -1,0 +1,41 @@
+name: glitch_exe.pxl
+world: 4
+ink: 60
+par: 24
+tools: pencil, eraser, picker, fill
+colors: 
+corrupt: 2.0
+hint: Stay in the water. Fill red into the corruption by the core: one layer per fill.
+intro_title: GLITCH.EXE
+intro: GLITCH.EXE seals the floppy disk until its core is burnt away. Its box holds it in, for now.
+intro: Corruption cannot enter water, so stay in the pool. Its spit splashes off water too.
+intro: Wait until the corruption around the core joins into one blob, then fill it with red.
+intro: Each fill burns one layer of the core, and it gets angrier every time.
+bot: pick 29 2
+bot: wait 4.5
+bot: fill 13 6 red
+bot: wait 3
+bot: fill 14 6 red
+bot: wait 2.5
+bot: fill 15 6 red
+bot: wait 1
+bot: auto 8
+---
+................................
+...........XXXXXXXXXXXX.....XXX.
+...........X..........X.....XRX.
+...........X..........X.....XXX.
+...........X..CCCCCC..X.........
+...........X..CCCCCC..X.........
+...........X..CCCCCC..X.........
+...........X..CCCCCC..X.........
+...........X..CCCCCC..X.........
+...........X..........X.........
+...........X..........X.........
+...........XXXXXXXXXXXX.........
+................................
+BBBBBBX.........................
+BBPBBBX......................S..
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX

@@ -1,0 +1,34 @@
+name: hilltop.pxl
+world: 1
+ink: 8
+par: 3
+tools: pencil, eraser, picker
+colors: black
+hint: Doorway, pit, cliff. Gold: 3 ink. Springs keep you moving...
+intro_title: Hilltop
+intro: Every level has a gold floppy for saving it with little ink. See the gold line on the ink bar.
+intro: The plain way costs 8 ink. Can you do it with 3?
+bot: erase 7 12
+bot: pick 16 3
+bot: pencil 10 13 green
+bot: pencil 18 13 green
+bot: auto 10
+---
+................................
+................................
+................................
+................G...............
+................................
+................................
+.............................S..
+....XXXXX..........XXXXXXXXXXXXX
+.......#...........XXXXXXXXXXXXX
+.......#...........XXXXXXXXXXXXX
+.......#...........XXXXXXXXXXXXX
+.......#...........XXXXXXXXXXXXX
+..P....#...........XXXXXXXXXXXXX
+XXXXXXXXXX.RRRRRXX.XXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX

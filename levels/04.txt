@@ -1,0 +1,38 @@
+name: undo_bridge.pxl
+world: 1
+ink: 6
+par: 5
+tools: pencil
+colors: black
+hint: Bridge, cross, press Z to undo it and get the ink back, then the next one.
+intro_title: Undo gives ink back
+intro: Press Z to undo your last edit. You get all of its ink back! Y redoes it.
+intro: You only have ink for one bridge, but there are three gaps.
+intro: Build a bridge, cross it, undo it, then build the next one.
+bot: line 6 11 10 11 black
+bot: until 12 1
+bot: undo
+bot: line 14 11 18 11 black
+bot: until 20 1
+bot: undo
+bot: line 22 11 26 11 black
+bot: auto 5
+---
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+................................
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+.P............................S.
+XXXXXX.....XXX.....XXX.....XXXXX
+XXXXXX.....XXX.....XXX.....XXXXX
+XXXXXX.....XXX.....XXX.....XXXXX
+XXXXXX.....XXX.....XXX.....XXXXX
+XXXXXX.....XXX.....XXX.....XXXXX
+XXXXXX.....XXX.....XXX.....XXXXX
+XXXXXX.....XXX.....XXX.....XXXXX

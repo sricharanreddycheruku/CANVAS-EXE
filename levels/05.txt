@@ -1,0 +1,33 @@
+name: spring_over.pxl
+world: 1
+ink: 3
+par: 1
+tools: pencil, picker
+colors: 
+hint: A spring just before the pit throws you over it. Mind the hot ceiling.
+intro_title: Over the pit
+intro: Springs keep your speed, so a running bounce flies far.
+intro: Put one spring right before the hot pit and run at it.
+bot: pick 3 6
+bot: pencil 10 13 green
+bot: until 10 1
+bot: auto 8
+---
+................................
+................................
+......RRRRRRRRR.................
+................................
+................................
+................................
+...G............................
+................................
+................................
+................................
+.............................S..
+................XXXXXXXXXXXXXXXX
+..P.............XXXXXXXXXXXXXXXX
+XXXXXXXXXX.RRRRRXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX

@@ -1,0 +1,33 @@
+name: make_a_splash.pxl
+world: 2
+ink: 6
+par: 6
+tools: picker, fill
+colors: 
+hint: Pick up blue, then fill the hot pit: 1 ink per 4 pixels.
+intro_title: The Fill Bucket
+intro: The Fill Bucket (4) recolours a whole connected area for 1 ink per 4 pixels.
+intro: Blue is water: you sink slowly and press jump to swim up.
+intro: Pick up blue and fill the hot pit with water.
+bot: pick 4 4
+bot: fill 12 13 blue
+bot: auto 10
+---
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+................................
+................................
+....B...........................
+................................
+................................
+................................
+................................
+................................
+................................
+..P.........................S...
+XXXXXXXXXXRRRRRRRRXXXXXXXXXXXXXX
+XXXXXXXXXXRRRRRRRRXXXXXXXXXXXXXX
+XXXXXXXXXXRRRRRRRRXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX

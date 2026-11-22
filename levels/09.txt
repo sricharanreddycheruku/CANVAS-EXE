@@ -1,0 +1,33 @@
+name: leaky_bucket.pxl
+world: 2
+ink: 8
+par: 6
+tools: pencil, picker, fill
+colors: black
+hint: The pit leaks into the lake below. Plug the leak before you fill.
+intro_title: Leaky bucket
+intro: A fill spreads through every touching pixel of the same colour.
+intro: This pit leaks into a huge lake. Plug the leak with one black pixel, then fill.
+bot: pencil 14 12 black
+bot: pick 3 4
+bot: fill 12 10 blue
+bot: auto 10
+---
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+................................
+................................
+...B............................
+................................
+................................
+................................
+................................
+..P.........................S...
+XXXXXXXXXXRRRRRRRRRRXXXXXXXXXXXX
+XXXXXXXXXXRRRRRRRRRRXXXXXXXXXXXX
+XXXXXXXXXXXXXXRXXXXXXXXXXXXXXXXX
+XXXXXXXXXXXXXXRXXXXXXXXXXXXXXXXX
+XRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRX
+XRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRX
+XRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRX
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
