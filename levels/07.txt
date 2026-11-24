@@ -1,38 +1,30 @@
-name: one_spring.pxl
-world: 1
-ink: 1
-par: 1
-tools: pencil, picker
-colors: 
-hint: One ink, two cliffs. Undo (Z) the first spring once you are up.
-intro_title: One spring
-intro: World 1 exam: one ink and two cliffs.
-intro: Undo gives back ink from anything, springs too.
-bot: pick 2 2
-bot: pencil 8 14 green
-bot: until 12 1
-bot: undo
-bot: pencil 20 9 green
-bot: until 14 1
-bot: jump 1 0.7
-bot: until 20 1
-bot: auto 8
+name: leaky_bucket.pxl
+world: 2
+ink: 8
+par: 6
+tools: pencil, picker, fill
+colors: black
+hint: Plug the leak with one black pixel, then fill.
+bot: pencil 14 12 black
+bot: pick 3 4
+bot: fill 12 10 blue
+bot: auto 10
 ---
-................................
-................................
-..G.............................
-.............................S..
-......................XXXXXXXXXX
-......................XXXXXXXXXX
-......................XXXXXXXXXX
-......................XXXXXXXXXX
-......................XXXXXXXXXX
-..........XXXXXRRRXX.XXXXXXXXXXX
-..........XXXXXXXXXXXXXXXXXXXXXX
-..........XXXXXXXXXXXXXXXXXXXXXX
-..........XXXXXXXXXXXXXXXXXXXXXX
-..P.......XXXXXXXXXXXXXXXXXXXXXX
-XXXXXXXX.XXXXXXXXXXXXXXXXXXXXXXX
 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+................................
+................................
+...B............................
+................................
+................................
+................................
+................................
+..P.........................S...
+XXXXXXXXXXRRRRRRRRRRXXXXXXXXXXXX
+XXXXXXXXXXRRRRRRRRRRXXXXXXXXXXXX
+XXXXXXXXXXXXXXRXXXXXXXXXXXXXXXXX
+XRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRX
+XRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRX
+XRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRX
+XRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRX
 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX

@@ -1,17 +1,15 @@
-name: pick_a_colour.pxl
+name: spring_over.pxl
 world: 1
-ink: 3
-par: 1
+ink: 8
+par: 6
 tools: pencil, picker
 colors: 
-hint: Right-click the green pixel to pick it up, then draw a spring in the dip.
-intro_title: Colours are materials
-intro: You can only draw colours you own. Right-click any coloured pixel to pick it up.
-intro: Green is a spring: stand on it and it throws you high into the air.
-intro: Pick up the green pixel in the sky, then pencil a spring into the dip by the cliff.
-bot: pick 4 5
-bot: pencil 12 12 green
-bot: until 12 1
+hint: Green spring over the pit, black bridge over the gap.
+bot: pick 3 6
+bot: pencil 10 13 green
+bot: until 10 1
+bot: pick 5 6
+bot: line 23 11 27 11 black
 bot: auto 8
 ---
 ................................
@@ -19,15 +17,15 @@ bot: auto 8
 ................................
 ................................
 ................................
-....G.......................S...
-..............XXXXXXXXXXXXXXXXXX
-..............XXXXXXXXXXXXXXXXXX
-..............XXXXXXXXXXXXXXXXXX
-..............XXXXXXXXXXXXXXXXXX
-..............XXXXXXXXXXXXXXXXXX
-..P...........XXXXXXXXXXXXXXXXXX
-XXXXXXXXXXXX.XXXXXXXXXXXXXXXXXXX
-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+................................
+...G.#..........................
+................................
+................................
+................................
+.............................S..
+................XXXXXXX.....XXXX
+..P.............XXXXXXX.....XXXX
+XXXXXXXXXX.RRRRRXXXXXXXXXXXXXXXX
 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX

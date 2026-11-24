@@ -4,11 +4,7 @@ ink: 8
 par: 6
 tools: pencil
 colors: black
-hint: Hold the left mouse button and drag across the gap to draw a bridge.
-intro_title: Welcome to CANVAS.EXE
-intro: You are Pip, the last sprite in this file. Reach the floppy disk to save it.
-intro: A/D or the arrows move, W or Space jumps. Hold jump to jump higher.
-intro: The gap is too wide to jump. Drag the mouse across it to draw a bridge with the Pencil.
+hint: Drag the mouse across the gap to draw a bridge.
 bot: line 10 12 15 12 black
 bot: auto 6
 ---

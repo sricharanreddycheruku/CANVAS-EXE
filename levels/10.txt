@@ -1,16 +1,13 @@
-name: bug_bridge.pxl
-world: 2
-ink: 8
-par: 7
-tools: pencil, eraser
-colors: black
-hint: Bugs eat the ink you draw, and bite. Erase a bug to squash it (1 ink).
-intro_title: Pixel bugs
-intro: Pixel bugs crawl along the ground and eat any ink you drew.
-intro: They bite, too. Erase a bug to squash it (1 ink), or jump over it.
-intro: Bugs drown in water and burn on hot pixels.
-bot: line 12 12 17 12 black
-bot: squash
+name: cut_and_paste.pxl
+world: 3
+ink: 9
+par: 6
+tools: select
+colors: 
+hint: Box the bar and click to place it. Carry it on.
+bot: move 4 12 5 1 8 1
+bot: until 18 1
+bot: move 12 13 5 1 12 0
 bot: auto 6
 ---
 ................................
@@ -24,10 +21,10 @@ bot: auto 6
 ................................
 ................................
 ................................
-..P.......................q..S..
-XXXXXXXXXXXX......XXXXXXXXXXXXXX
-XXXXXXXXXXXX......XXXXXXXXXXXXXX
-XXXXXXXXXXXX......XXXXXXXXXXXXXX
-XXXXXXXXXXXX......XXXXXXXXXXXXXX
-XXXXXXXXXXXX......XXXXXXXXXXXXXX
-XXXXXXXXXXXX......XXXXXXXXXXXXXX
+..P.............................
+....#####.....................S.
+XXXXXXXXXXXX.....XXXXXXX.....XXX
+XXXXXXXXXXXX.....XXXXXXX.....XXX
+XXXXXXXXXXXX.....XXXXXXX.....XXX
+XXXXXXXXXXXX.....XXXXXXX.....XXX
+XXXXXXXXXXXX.....XXXXXXX.....XXX
