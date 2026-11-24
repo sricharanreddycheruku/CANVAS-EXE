@@ -479,9 +479,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 				show_level_select()
 		State.PLAY:
+			if event is InputEventMouseButton and event.pressed:
+				var mb := event as InputEventMouseButton
+				if mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+					tools.cycle_tool(1)
+					get_viewport().set_input_as_handled()
+				elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+					tools.cycle_tool(-1)
+					get_viewport().set_input_as_handled()
 			if event.is_action_pressed("undo"):
 				tools.undo()
-			elif event.is_action_pressed("redo"):
+			elif event.is_action_pressed("redo") or (event is InputEventKey and event.pressed and not event.is_echo() and event.ctrl_pressed and event.shift_pressed and event.physical_keycode == KEY_Z):
 				tools.redo()
 			elif event.is_action_pressed("restart"):
 				menu.ask_restart()
@@ -575,7 +583,7 @@ func _on_landed() -> void:
 
 
 func _on_jumped() -> void:
-	Sfx.play("jump")
+	Sfx.play("jump", randf_range(0.96, 1.04))
 	var feet := Vector2(player.center().x, player.rect().end.y)
 	fx.burst(feet, [Px.SHADOW, Mat.color(Mat.PAPER)], 4, 40.0)
 
