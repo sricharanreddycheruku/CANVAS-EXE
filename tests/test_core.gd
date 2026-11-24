@@ -241,6 +241,33 @@ func _test_stuck_stroke() -> void:
 	player.free()
 
 
+## Pressing inside the selection grabs it where it was touched, so it does not jump to the mouse.
+func _test_select_grab() -> void:
+	var errors: Array[String] = []
+	var level := LevelLoader.load_file("res://levels/10.txt", errors)
+	var model := CanvasModel.new()
+	model.load_cells(level.cells)
+	var player := Player.new()
+	player.model = model
+	player.spawn(level.spawn)
+	var history := History.new(level.ink)
+	var tools := ToolController.new()
+	tools.enabled = true
+	tools.setup(level, model, history, player)
+	tools._select_press(Vector2i(4, 12))
+	tools._marquee_to = Vector2i(8, 12)
+	tools._finish_marquee()
+	tools._select_press(Vector2i(6, 12))
+	check(tools._grabbing, "pressing inside the selection grabs it")
+	tools._hover = Vector2i(10, 12)
+	tools._drop_grab()
+	check(model.get_cell(Vector2i(8, 12)) == Mat.BLACK and model.get_cell(Vector2i(12, 12)) == Mat.BLACK
+			and model.get_cell(Vector2i(4, 12)) == Mat.PAPER and not tools._grabbing,
+			"the bar lands 4 cells over, keeping the grab offset")
+	tools.free()
+	player.free()
+
+
 func _test_move_rules() -> void:
 	var nobody := Rect2(-100, -100, 1, 1)
 	var no_goal := Vector2i(-1, -1)
@@ -340,5 +367,6 @@ func tests() -> Dictionary:
 		"no_ink_farming": _test_no_ink_farming,
 		"stuck_stroke": _test_stuck_stroke,
 		"move_rules": _test_move_rules,
+		"select_grab": _test_select_grab,
 		"picker_switches_to_fill": _test_picker_switches_to_fill,
 	}

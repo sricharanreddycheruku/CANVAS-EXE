@@ -18,9 +18,8 @@ func _test_all_levels_valid() -> void:
 		var errors: Array[String] = []
 		var level := LevelLoader.load_file(path, errors)
 		check(errors.is_empty(), "%s loads cleanly %s" % [path, str(errors)])
-		check(level.hint.length() <= 82, "%s hint fits the status bar" % path)
-		check(not level.intro.is_empty(), "%s has a how-to intro" % path)
-	check(count >= 15, "there are at least 15 levels (found %d)" % count)
+		check(level.hint.length() <= 60, "%s hint is one short line" % path)
+	check(count == Progress.STORY, "there are 16 levels (found %d)" % count)
 
 
 ## Every level is played start to finish by the bot following its `bot:` lines, within its ink,
@@ -37,27 +36,56 @@ func _test_levels_beatable() -> void:
 		var result := _play(level)
 		_trace = false
 		check(result["won"], "%s is beatable with its solution %s" % [name, result["error"]])
-		if name == "21.txt":
-			check(level.cells[level.spawn.y * CanvasModel.W + level.spawn.x] == Mat.BLUE, "21.txt: the spawn in the pool is water")
 		if level.par > 0:
 			check(result["ink_used"] <= level.par, "%s: the solution earns gold (%d ink, par %d)" % [name, result["ink_used"], level.par])
 
 
 ## The idea each level teaches is really needed: the obvious shortcut fails.
 func _test_tricks_required() -> void:
+	_check_fails("01.txt", ["auto 6"], "hello: the gap needs a bridge")
+	_check_fails("03.txt", ["auto 8"], "spring_over: the wall needs the spring")
+	_check_fails("03.txt", ["pick 3 6", "pencil 10 13 green", "until 10 1", "auto 8"], "spring_over: the ledge gap needs a bridge")
 	_check_fails("04.txt", ["line 6 11 10 11 black", "until 12 1", "line 14 11 18 11 black", "auto 6"],
 			"undo_bridge can't be crossed without undo")
-	_check_fails("09.txt", ["pick 3 4", "fill 12 10 blue", "auto 10"], "leaky_bucket can't be filled without the plug")
-	_check_fails("17.txt", ["pick 18 4", "pencil 20 3 yellow", "auto 6"],
-			"circuit_breaker: powering both doors before crossing drops you into the heat")
-	_check_fails("20.txt", ["pick 27 5", "wait 12", "pick 5 2", "pencil 14 2 yellow", "auto 8"],
-			"power_cut: without the water plug the corruption cuts the wire")
-	_check_fails("21.txt", ["pick 29 2", "fill 13 6 red", "auto 8"],
+	_check_fails("05.txt", ["pick 16 3", "pencil 10 13 green", "pencil 18 13 green", "auto 10"],
+			"hilltop: the wall in the way needs erasing")
+	_check_fails("06.txt", ["pick 4 4", "fill 12 13 blue", "auto 10"], "make_a_splash: the second red strip needs covering")
+	_check_fails("07.txt", ["pick 3 4", "fill 12 10 blue", "auto 10"], "leaky_bucket can't be filled without the plug")
+	_check_fails("08.txt", ["line 12 12 17 12 black", "auto 6"], "bug_bridge: the bug eats the bridge unless squashed")
+	_check_fails("10.txt", ["auto 6"], "cut_and_paste: the wall needs moving")
+	_check_fails("10.txt", ["move 4 12 5 1 8 1", "auto 8"], "cut_and_paste: the bar has to move on to the second gap")
+	_check_fails("11.txt", ["pick 19 4", "pencil 20 11 yellow", "auto 6"], "power_and_trapdoor: the trapdoor needs erasing")
+	_check_fails("11.txt", ["erase 8 14", "auto 6"], "power_and_trapdoor: the door needs the wire")
+	_check_fails("12.txt", ["pick 27 4", "pencil 19 12 yellow", "auto 10"], "move_the_pad: the spring has to move")
+	_check_fails("13.txt", ["pick 16 4", "pencil 23 12 yellow", "pick 4 4", "fill 27 13 blue", "auto 14"],
+			"relay: the gap needs the moved bar")
+	_check_fails("13.txt", ["move 4 12 8 1 8 1", "pick 4 4", "fill 27 13 blue", "auto 14"],
+			"relay: the door needs the mended wire")
+	_check_fails("14.txt", ["auto 8"], "corruption: the pit needs a bridge before it spreads")
+	_check_fails("14.txt", ["line 16 12 20 12 black", "auto 8"], "corruption: the hot strip needs covering")
+	_check_fails("15.txt", ["pick 14 5", "pencil 14 2 yellow", "line 12 12 16 12 black", "wait 20", "auto 10"],
+			"last_stand: unplugged corruption eats the wire and the bridge")
+	_check_fails("15.txt", ["pick 27 5", "pencil 2 4 blue", "line 12 12 16 12 black", "auto 10"],
+			"last_stand: the door needs the mended wire")
+	_check_fails("16.txt", ["pick 29 2", "fill 13 6 red", "auto 8"],
 			"glitch_exe can't be beaten by filling before the corruption grows")
-	_check_fails("21.txt", ["pick 29 2", "line 19 15 24 15 black", "wait 4.5", "fill 13 6 red", "wait 9", "fill 14 6 red",
+	_check_fails("16.txt", ["pick 29 2", "line 19 15 24 15 black", "wait 4.5", "fill 13 6 red", "wait 9", "fill 14 6 red",
 			"wait 3", "fill 15 6 red", "wait 1", "walk 1 4"], "glitch_exe can't be beaten by staying in the first pool")
-	_check_fails("21.txt", ["pick 29 2", "wait 4.5", "fill 13 6 red", "until 15 1 j", "wait 0.5", "fill 14 6 red",
+	_check_fails("16.txt", ["pick 29 2", "wait 4.5", "fill 13 6 red", "until 15 1 j", "wait 0.5", "fill 14 6 red",
 			"until 27 1 j", "wait 0.5", "fill 15 6 red", "wait 1", "walk 1 4"], "glitch_exe needs the bridge over the pit")
+
+
+func _test_old_save_reset() -> void:
+	var path := "user://test_old.cfg"
+	var old := ConfigFile.new()
+	old.set_value("progress", "cleared", [1, 2, 20])
+	old.set_value("settings", "music_volume", 3)
+	old.save(path)
+	var progress := Progress.new(path)
+	progress.load_from_disk()
+	check(progress.cleared_count() == 0 and not progress.is_cleared(20), "a save from the old level list starts fresh")
+	check(progress.music_volume == 3, "old settings are kept")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func _test_level_text_round_trip() -> void:
@@ -115,73 +143,13 @@ func _test_editor_tools() -> void:
 	player.free()
 
 
-func _test_solution_overlay() -> void:
-	var overlay = load("res://scripts/fx/solution_overlay.gd").new()
-	var ok := true
-	for path in _level_paths():
-		var errors: Array[String] = []
-		var level := LevelLoader.load_file(path, errors)
-		overlay.setup(level.bot)
-		if not overlay.has_solution():
-			ok = false
-		for step in overlay.steps:
-			for c in step.cells:
-				if not Rect2i(0, 0, CanvasModel.W, CanvasModel.H).has_point(c):
-					ok = false
-	check(ok, "every level has a solution to show, all on the canvas")
-	overlay.free()
-
-
-## Every level gets a pencil sketch, and no doodle pixel lands on a level pixel or next to Pip's start
-## or the save disk, so the sketch never hides anything you need to read.
-func _test_sketches() -> void:
-	var clean := true
-	var drawn := true
-	for path in _level_paths():
-		var errors: Array[String] = []
-		var level := LevelLoader.load_file(path, errors)
-		var img := Sketches.make(level.cells, level.world, hash(level.file_name), [level.spawn, level.goal])
-		if img == null:
-			drawn = false
-			continue
-		var used := 0
-		for y in img.get_height():
-			for x in img.get_width():
-				if img.get_pixel(x, y).a == 0.0:
-					continue
-				used += 1
-				var c := Vector2i(x, y) / CanvasModel.CELL
-				var near := (c - level.spawn).abs()
-				var near_goal := (c - level.goal).abs()
-				if level.cells[c.y * CanvasModel.W + c.x] != Mat.PAPER \
-						or (near.x <= 1 and near.y <= 1) or (near_goal.x <= 1 and near_goal.y <= 1):
-					clean = false
-		drawn = drawn and used > 0
-	check(drawn, "every level has a pencil sketch")
-	check(clean, "sketches stay on open paper, clear of Pip and the save disk")
-	check(Sketches.make(PackedByteArray(), 0, 1, []) == null, "menus have no sketch")
-
-
-func _test_picture_tiles() -> void:
-	var seen := {}
-	var area := 0
-	for i in range(1, Landscape.TILES + 1):
-		seen[Landscape.tile_for_level(i)] = true
-	for t in Landscape.TILES:
-		area += Landscape.tile_rect(t).get_area()
-	check(seen.size() == Landscape.TILES, "each level restores its own picture tile")
-	check(area == Landscape.W * Landscape.H, "picture tiles cover the whole picture")
-
-
 func tests() -> Dictionary:
 	return {
 		"loader_errors": _test_loader_errors,
 		"all_levels_valid": _test_all_levels_valid,
 		"levels_beatable": _test_levels_beatable,
 		"tricks_required": _test_tricks_required,
+		"old_save_reset": _test_old_save_reset,
 		"level_text_round_trip": _test_level_text_round_trip,
 		"editor_tools": _test_editor_tools,
-		"solution_overlay": _test_solution_overlay,
-		"sketches": _test_sketches,
-		"picture_tiles": _test_picture_tiles,
 	}

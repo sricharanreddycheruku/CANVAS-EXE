@@ -110,7 +110,7 @@ func _test_boss_phases() -> void:
 	check(LevelRules.phase_for(30, 30) == 1 and LevelRules.phase_for(20, 30) == 2 \
 			and LevelRules.phase_for(10, 30) == 3, "boss phases change at 2/3 and 1/3 of the core")
 	var errors: Array[String] = []
-	var level := LevelLoader.load_file("res://levels/21.txt", errors)
+	var level := LevelLoader.load_file("res://levels/16.txt", errors)
 	var model := CanvasModel.new()
 	model.load_cells(level.cells)
 	var rules := LevelRules.new(level, model)
@@ -143,7 +143,7 @@ func _test_boss_phases() -> void:
 ## The boss poisons the pool Pip hides in on phase 2: it flashes, then drains. Other pools stay.
 func _test_boss_poison() -> void:
 	var errors: Array[String] = []
-	var level := LevelLoader.load_file("res://levels/21.txt", errors)
+	var level := LevelLoader.load_file("res://levels/16.txt", errors)
 	var model := CanvasModel.new()
 	model.load_cells(level.cells)
 	var rules := LevelRules.new(level, model)
