@@ -12,12 +12,18 @@ const ENRAGE := 0.5
 
 var every := DEFAULT_EVERY
 var core_start := 0
+## Quiet seconds at the start of a level before the first spread.
+const START_DELAY := 3.0
+
 var _timer := 0.0
 
 
 func _init(p_every := DEFAULT_EVERY, p_core_start := 0) -> void:
 	every = p_every
 	core_start = p_core_start
+	# Plain corruption gives the player a moment before it starts to creep.
+	if core_start <= 0:
+		_timer = -START_DELAY
 
 
 static func can_eat(m: int) -> bool:
