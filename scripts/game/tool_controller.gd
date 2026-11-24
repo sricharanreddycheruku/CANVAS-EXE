@@ -123,6 +123,24 @@ func select_tool(tool_name: String) -> void:
 	_changed()
 
 
+## Cycles through available tools in order (step: +1 next, -1 previous).
+func cycle_tool(step: int) -> void:
+	if not enabled or allowed_tools.size() <= 1:
+		return
+	var available: Array[String] = []
+	for t in TOOLS:
+		if allowed_tools.has(t):
+			available.append(t)
+	if available.is_empty():
+		return
+	var idx := available.find(tool)
+	if idx < 0:
+		select_tool(available[0])
+	else:
+		var next_idx := posmod(idx + step, available.size())
+		select_tool(available[next_idx])
+
+
 func select_color(m: int) -> void:
 	if not enabled:
 		return
