@@ -79,7 +79,7 @@ func handle_input(event: InputEvent) -> void:
 		game.show_level_select()
 	elif event.is_action_pressed("undo"):
 		game.tools.undo()
-	elif event.is_action_pressed("redo"):
+	elif event.is_action_pressed("redo") or (event is InputEventKey and event.pressed and not event.is_echo() and event.ctrl_pressed and event.shift_pressed and event.physical_keycode == KEY_Z):
 		game.tools.redo()
 	elif event.is_action_pressed("restart"):
 		game.menu.ask_restart()
