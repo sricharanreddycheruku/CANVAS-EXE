@@ -7,7 +7,7 @@ extends Node2D
 const POP_TIME := 0.18
 const BIT_GRAVITY := 520.0
 const TEAR_TIME := 0.45
-const TEAR_TINTS = [Color("#ff3df0"), Color("#3df0ff")]
+const TEAR_TINTS = [Color("#c88ab8"), Color("#8ab8c4")]
 
 var _pops: Array = []
 var _bits: Array = []
@@ -34,18 +34,6 @@ func burst(center: Vector2, colors: Array, count := 28, speed := 150.0) -> void:
 			"vel": velocity,
 			"color": colors[i % colors.size()],
 			"life": randf_range(0.5, 0.9),
-		})
-
-
-## Confetti falling from the top edge across the whole canvas.
-func rain(colors: Array, count := 60) -> void:
-	var width := float(CanvasModel.W * CanvasModel.CELL)
-	for i in count:
-		_bits.append({
-			"pos": Vector2(randf() * width, randf_range(-30.0, -2.0)),
-			"vel": Vector2(randf_range(-40.0, 40.0), randf_range(-20.0, 60.0)),
-			"color": colors[i % colors.size()],
-			"life": randf_range(0.9, 1.5),
 		})
 
 
@@ -93,14 +81,15 @@ func _process(delta: float) -> void:
 		b.vel.y += BIT_GRAVITY * delta
 		b.pos += b.vel * delta
 		b.life -= delta
-	_bits = _bits.filter(func(b): return b.life > 0.0)
+	var area := Rect2(Vector2.ZERO, Vector2(CanvasModel.W, CanvasModel.H) * CanvasModel.CELL)
+	_bits = _bits.filter(func(b): return b.life > 0.0 and area.has_point(b.pos))
 	queue_redraw()
 
 
 func _draw() -> void:
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, Vector2(CanvasModel.W, CanvasModel.H) * CanvasModel.CELL),
-				Color(_flash_color, 0.6 * _flash / _flash_time))
+				Color(_flash_color, 0.3 * _flash / _flash_time))
 	for t in _tears:
 		_draw_tear(t)
 	for p in _pops:

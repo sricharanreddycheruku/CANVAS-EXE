@@ -84,13 +84,16 @@ func _draw() -> void:
 	if sealed:
 		draw_icon(self, at + Vector2(1, 1))
 		for i in 14:
-			var p := Vector2(randi_range(0, 13), randi_range(0, 13))
+			var h := absi(hash(Vector2i(i, int(_time * 3.0))))
+			var p := Vector2(h % 14, (h >> 4) % 14)
 			draw_rect(Rect2(at + Vector2(1, 1) + p, Vector2(2, 1)), Mat.shade(Mat.GLITCH))
 		Px.sprite(self, at + Vector2(4, 4), LOCK_ROWS, LOCK_COLORS)
 		return
 	if _spin >= 0.0:
 		_draw_spin(at)
 		return
+	# A soft halo, so the goal stands out against every world.
+	draw_rect(Rect2(at - Vector2(2, 2), Vector2(20, 20)), Color(1, 0.95, 0.7, 0.35))
 	draw_icon(self, at + Vector2(1, 1 + bob))
 
 
