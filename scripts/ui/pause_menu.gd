@@ -13,6 +13,9 @@ const ROW_HEIGHT := 17
 const SCREEN_CENTER := Vector2(320, 180)
 const SLIDER_STEPS := 10
 const SEG := 9
+## Small reminders under the rows.
+const NOTES = ["F11: fullscreen", "Shift + drag: straight line"]
+const NOTES_HEIGHT := 26
 
 var is_open := false
 var _items: Array = []
@@ -24,7 +27,7 @@ var _dragging := -1
 func open(items: Array, keep_index := false) -> void:
 	_items = items
 	_index = mini(_index, _items.size() - 1) if keep_index else 0
-	var height := 30 + _items.size() * ROW_HEIGHT
+	var height := 30 + _items.size() * ROW_HEIGHT + NOTES_HEIGHT
 	_box = Rect2((SCREEN_CENTER - Vector2(WIDTH, height) / 2.0).round(), Vector2(WIDTH, height))
 	is_open = true
 	visible = true
@@ -153,6 +156,9 @@ func _draw() -> void:
 		PixelFont.draw(self, r.position + Vector2(6, 4), _items[i].label, color)
 		if _is_slider(i):
 			_draw_slider(i, selected)
+	for i in NOTES.size():
+		var y := _box.end.y - NOTES_HEIGHT + 4 + i * 10
+		PixelFont.draw_centered(self, _box.get_center().x, y, NOTES[i], Px.TEXT_DIM)
 
 
 ## A volume bar: ten segments, filled up to the value; zero shows "off".
