@@ -39,9 +39,10 @@ Ready-made builds for Windows, Linux and the browser come in the submission pack
 | Shift + drag | Draw a straight horizontal or vertical line |
 | Esc | Pause menu: resume, restart, level select, quit (does nothing on the title) |
 | F11 or Alt+Enter | Fullscreen on or off (the game starts fullscreen) |
+| U (in Level list) | Toggle unlock all levels (Jam evaluation fast-forward) |
 | Gamepad / Steam Deck | D-pad / Left Stick: move; A: jump; B / X: undo; Y: redo; Start: pause |
 
-Time slows down while you hold the mouse button, so you can draw while running.
+Time slows down (0.45x speed) while you hold the mouse button, so you can draw with precision on both trackpads and mice while running.
 
 Dying puts Pip back at the start in a fraction of a second and keeps your edits; levels with corruption
 or bugs start over instead. Saving a file moves on to the next level after a short pop (any key skips it).
