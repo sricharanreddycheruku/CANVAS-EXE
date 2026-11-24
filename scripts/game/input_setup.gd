@@ -22,6 +22,27 @@ const ACTIONS = {
 	"back": [KEY_ESCAPE],
 }
 
+## Gamepad button mappings for handheld and controller play.
+const JOYPAD_BUTTONS = {
+	"move_left": [JOY_BUTTON_DPAD_LEFT],
+	"move_right": [JOY_BUTTON_DPAD_RIGHT],
+	"jump": [JOY_BUTTON_A],
+	"undo": [JOY_BUTTON_B, JOY_BUTTON_X],
+	"redo": [JOY_BUTTON_Y],
+	"restart": [JOY_BUTTON_BACK, JOY_BUTTON_LEFT_SHOULDER],
+	"help": [JOY_BUTTON_RIGHT_SHOULDER],
+	"menu_up": [JOY_BUTTON_DPAD_UP],
+	"menu_down": [JOY_BUTTON_DPAD_DOWN],
+	"confirm": [JOY_BUTTON_A],
+	"back": [JOY_BUTTON_START],
+}
+
+## Analog stick axes: [axis_index, axis_value_sign].
+const JOYPAD_AXES = {
+	"move_left": [JOY_AXIS_LEFT_X, -1.0],
+	"move_right": [JOY_AXIS_LEFT_X, 1.0],
+}
+
 
 static func register() -> void:
 	for action in ACTIONS:
@@ -32,3 +53,14 @@ static func register() -> void:
 			var event := InputEventKey.new()
 			event.physical_keycode = key
 			InputMap.action_add_event(action, event)
+		if JOYPAD_BUTTONS.has(action):
+			for btn in JOYPAD_BUTTONS[action]:
+				var j_event := InputEventJoypadButton.new()
+				j_event.button_index = btn
+				InputMap.action_add_event(action, j_event)
+		if JOYPAD_AXES.has(action):
+			var axis_info: Array = JOYPAD_AXES[action]
+			var a_event := InputEventJoypadMotion.new()
+			a_event.axis = axis_info[0]
+			a_event.axis_value = axis_info[1]
+			InputMap.action_add_event(action, a_event)
