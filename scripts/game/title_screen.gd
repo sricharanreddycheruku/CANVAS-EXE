@@ -9,7 +9,7 @@ const CONTROLS = [
 	[["W", "Space"], "jump"],
 	[["LMB"], "use tool"],
 	[["RMB"], "pick colour"],
-	[["1", "2", "3", "4", "5"], "tools"],
+	[["1-5", "Wheel"], "tools"],
 	[["Z", "Y"], "undo / redo"],
 	[["R"], "restart"],
 	[["Esc"], "pause"],

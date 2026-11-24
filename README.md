@@ -31,14 +31,15 @@ Ready-made builds for Windows, Linux and the browser come in the submission pack
 | W / Space / ↑ | Jump (hold for a higher jump) |
 | Left mouse | Use the current tool (hold and drag to draw) |
 | Right mouse | Pick up the colour under the cursor; with Select & Move, clear the selection |
-| 1 – 5 | Pencil, Eraser, Eyedropper, Fill Bucket, Select & Move |
+| 1 – 5 / Scroll wheel | Pencil, Eraser, Eyedropper, Fill Bucket, Select & Move (or cycle tools) |
 | Z (or Ctrl+Z) | Undo your last edit - you get its ink back |
-| Y (or Ctrl+Y) | Redo |
+| Y (Ctrl+Y, Ctrl+Shift+Z) | Redo |
 | R | Restart the level at once |
 | H / F1 | Show the level's hint (it also shows after two fails, a pause of about 25 seconds, or two ink-short tries) |
 | Shift + drag | Draw a straight horizontal or vertical line |
 | Esc | Pause menu: resume, restart, level select, quit (does nothing on the title) |
 | F11 or Alt+Enter | Fullscreen on or off (the game starts fullscreen) |
+| Gamepad / Steam Deck | D-pad / Left Stick: move; A: jump; B / X: undo; Y: redo; Start: pause |
 
 Time slows down while you hold the mouse button, so you can draw while running.
 
