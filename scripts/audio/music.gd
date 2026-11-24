@@ -165,8 +165,12 @@ static func _render(track: Dictionary) -> AudioStreamWAV:
 	if track.has("drums"):
 		_mix_drums(mix, _looped(track.drums, steps))
 
+	# Add a gentle breathing rest before looping so repeating chiptune loops feel musical and less fatiguing.
+	var rest_steps := 4
+	var total_frames := int(RATE * STEP * (steps + rest_steps))
 	var bytes := PackedByteArray()
-	bytes.resize(frames * 2)
+	bytes.resize(total_frames * 2)
+	bytes.fill(0)
 	for i in frames:
 		bytes.encode_s16(i * 2, int(clampf(mix[i], -1.0, 1.0) * 32767.0))
 	var wav := AudioStreamWAV.new()
@@ -174,7 +178,7 @@ static func _render(track: Dictionary) -> AudioStreamWAV:
 	wav.mix_rate = RATE
 	wav.stereo = false
 	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_end = frames
+	wav.loop_end = total_frames
 	wav.data = bytes
 	return wav
 
