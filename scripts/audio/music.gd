@@ -1,12 +1,14 @@
 extends Node
 ## Looping background music (autoloaded as `Music`). Like the sound effects, the music is
 ## synthesised in code at startup, so the game ships no audio files or third-party assets.
-## Two tracks: "title" for the menus and "level" for play. Each track is a short loop made
-## of a square-wave lead and a triangle-wave bass; notes are [midi, length_in_steps] pairs.
+## One track per world plus the menus, ending and boss. Each loop is made of a soft lead and a
+## triangle-wave bass, and plays its tune twice, the second time an octave up with a bar of bass
+## dropped out, so a loop runs 14 to 16 seconds. Notes are [midi, length_in_steps] pairs.
 
 const RATE := 22050
-const STEP := 0.125  # seconds per eighth note, so each loop is 2 seconds
-const VOLUME_DB := -9.0
+const STEP := 0.125  # seconds per eighth note
+const VOLUME_DB := -14.0
+const DROP_STEPS := 8  # one bar without bass in the middle of each loop
 const TRACKS = {
 	"title": {
 		"lead": [[76, 2], [79, 2], [81, 2], [79, 2], [76, 4], [74, 2], [72, 2],
@@ -131,59 +133,34 @@ func set_on(on: bool) -> void:
 
 
 func _start() -> void:
-	if not TRACKS.has(_current) and _current != "intro":
+	if not TRACKS.has(_current):
 		return
 	# Tracks are synthesised the first time they play, so startup stays fast (in browsers too).
 	if not _streams.has(_current):
-		_streams[_current] = _render_pad() if _current == "intro" else _render(TRACKS[_current])
+		_streams[_current] = _render(TRACKS[_current])
 	_player.stream = _streams[_current]
 	_player.play()
 
 
-## The cold open's pad: a slow swell of soft sine chords that fades out into the title music.
-## It plays once, with no loop.
-static func _render_pad() -> AudioStreamWAV:
-	var seconds := 11.6
-	var frames := int(RATE * seconds)
-	var mix := PackedFloat32Array()
-	mix.resize(frames)
-	mix.fill(0.0)
-	var chords := [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59], [45, 52, 57, 60]]
-	var chord_len := frames / chords.size()
-	for c in chords.size():
-		for midi in chords[c]:
-			var hz := 440.0 * pow(2.0, (midi - 69) / 12.0)
-			for n in chord_len + RATE:
-				var i: int = c * chord_len + n
-				if i >= frames:
-					break
-				var edge := minf(1.0, n / (RATE * 1.5)) * (1.0 if n < chord_len else 1.0 - float(n - chord_len) / RATE)
-				var wobble := 1.0 + 0.004 * sin(TAU * 0.3 * i / RATE)
-				mix[i] += sin(TAU * hz * wobble * i / RATE) * 0.05 * edge
-	var bytes := PackedByteArray()
-	bytes.resize(frames * 2)
-	for i in frames:
-		var t := float(i) / frames
-		var env := minf(1.0, t * 6.0) * minf(1.0, (1.0 - t) * 8.0)
-		bytes.encode_s16(i * 2, int(clampf(mix[i] * env, -1.0, 1.0) * 32767.0))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = RATE
-	wav.stereo = false
-	wav.data = bytes
-	return wav
-
-
 static func _render(track: Dictionary) -> AudioStreamWAV:
-	var steps := 0
+	var lead: Array = track.lead.duplicate()
 	for note in track.lead:
+		lead.append([note[0] + 12 if note[0] > 0 else 0, note[1]])
+	var steps := 0
+	for note in lead:
 		steps += note[1]
 	var frames := int(RATE * STEP * steps)
 	var mix := PackedFloat32Array()
 	mix.resize(frames)
 	mix.fill(0.0)
-	_mix_part(mix, track.lead, false, 0.14)
-	_mix_part(mix, _looped(track.bass, steps), true, 0.22)
+	_mix_part(mix, lead, true, 0.13)
+	var bass := PackedFloat32Array()
+	bass.resize(frames)
+	bass.fill(0.0)
+	_mix_part(bass, _looped(track.bass, steps), true, 0.18)
+	_drop_out(bass, steps / 2, DROP_STEPS)
+	for i in frames:
+		mix[i] += bass[i]
 	if track.has("drums"):
 		_mix_drums(mix, _looped(track.drums, steps))
 
@@ -199,6 +176,16 @@ static func _render(track: Dictionary) -> AudioStreamWAV:
 	wav.loop_end = frames
 	wav.data = bytes
 	return wav
+
+
+## Silences `length` steps of a voice from step `from`, with short fades so it never clicks. The
+## second pass of every loop drops its bass for a bar, which keeps a long listen from feeling flat.
+static func _drop_out(voice: PackedFloat32Array, from: int, length: int) -> void:
+	var start := int(RATE * STEP * from)
+	var end := mini(int(RATE * STEP * (from + length)), voice.size())
+	var fade := int(RATE * 0.04)
+	for i in range(start, end):
+		voice[i] *= clampf(minf(float(i - start), float(end - i)) / fade, 0.0, 1.0)
 
 
 ## Adds one voice's notes into the mix. Each note decays exponentially over its length.
@@ -251,9 +238,9 @@ static func _mix_drums(mix: PackedFloat32Array, hits: Array) -> void:
 			match kind:
 				1:
 					var hz := lerpf(110.0, 45.0, n / dur)
-					mix[i] += sin(TAU * hz * n / RATE) * 0.35 * env
+					mix[i] += sin(TAU * hz * n / RATE) * 0.2 * env
 				2:
-					mix[i] += rng.randf_range(-1.0, 1.0) * 0.16 * env
+					mix[i] += rng.randf_range(-1.0, 1.0) * 0.08 * env
 				3:
-					mix[i] += rng.randf_range(-1.0, 1.0) * 0.06 * env
+					mix[i] += rng.randf_range(-1.0, 1.0) * 0.03 * env
 		at += length
