@@ -1,6 +1,6 @@
 class_name LevelSelect
 extends Node2D
-## The level list, styled as the paint program's "Open file" dialog.
+## The level list.
 ## Saved levels show a floppy disk, the next new level is open, the rest are locked.
 ## A preview pane on the right shows a small map of the file under the mouse; locked files are
 ## shown pixelated beyond recognition until they are unlocked.
@@ -11,6 +11,7 @@ signal locked_clicked(index: int)
 signal editor_chosen
 
 const BOX := Rect2(16, 12, 480, 264)
+const PANEL := Color("#fffdf6")
 const LIST_POS := Vector2(26, 50)
 const LIST_W := 340
 const ROW_H := 22
@@ -73,7 +74,7 @@ func setup(p_names: Array[String], p_progress: Progress, p_pars: Array[int] = []
 	progress = p_progress
 	_hover = -1
 	# Open the list around the next file to play, so it is on screen.
-	var next := progress.next_level(names.size()) - 1
+	var next := progress.next_level(Progress.STORY) - 1
 	_top = clampi(next - VISIBLE_ROWS / 2, 0, _max_top())
 	queue_redraw()
 
@@ -140,18 +141,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	Px.bevel(self, BOX)
-	var bar := Rect2(BOX.position + Vector2(3, 3), Vector2(BOX.size.x - 6, 13))
-	draw_rect(bar, Px.NAVY)
-	PixelFont.draw(self, bar.position + Vector2(5, 3), "Open file", Color.WHITE)
-	PixelFont.draw(self, BOX.position + Vector2(10, 24), "Look in:   My Drawings", Px.TEXT)
-	Px.bevel(self, EDITOR_BUTTON, true, Color("#e4e4e4") if _button_hover else Px.FACE)
-	if _button_hover:
-		Px.outline(self, EDITOR_BUTTON.grow(1), Px.NAVY)
+	draw_rect(BOX, PANEL)
+	Px.outline(self, BOX, Px.DARK)
+	PixelFont.draw(self, BOX.position + Vector2(10, 12), "Levels", Px.TEXT, 2)
+	draw_rect(EDITOR_BUTTON, Color("#e4dcc8") if _button_hover else Color("#f1ece0"))
+	Px.outline(self, EDITOR_BUTTON, Px.NAVY if _button_hover else Px.SHADOW)
 	PixelFont.draw_centered(self, EDITOR_BUTTON.get_center().x, EDITOR_BUTTON.position.y + 5, "Make a level (E)", Px.TEXT)
 
 	var list := Rect2(LIST_POS, Vector2(LIST_W, _visible_count() * ROW_H + 4))
-	Px.bevel(self, list, false, Color.WHITE)
+	draw_rect(list, Color.WHITE)
+	Px.outline(self, list, Px.SHADOW)
 	for i in range(_top, _top + _visible_count()):
 		_draw_row(i)
 	if _top > 0:
@@ -162,7 +161,7 @@ func _draw() -> void:
 	_draw_preview()
 
 	var footer_y := list.end.y + 8
-	var saved := "%d/%d saved  %d gold" % [progress.cleared_count(), names.size(), progress.gold_count()]
+	var saved := "%d/%d saved   gold %d/%d" % [progress.cleared_count(), Progress.STORY, progress.gold_count(), Progress.STORY]
 	PixelFont.draw(self, Vector2(LIST_POS.x, footer_y), saved, Px.TEXT)
 	var keys := "Enter: continue   Esc: back"
 	PixelFont.draw(self, Vector2(BOX.end.x - 10 - PixelFont.width(keys), footer_y), keys, Px.TEXT_DIM)
@@ -172,11 +171,12 @@ func _draw() -> void:
 func _preview_index() -> int:
 	if _hover >= 0:
 		return _hover
-	return clampi(progress.next_level(names.size()) - 1, 0, names.size() - 1)
+	return clampi(progress.next_level(Progress.STORY) - 1, 0, names.size() - 1)
 
 
 func _draw_preview() -> void:
-	Px.bevel(self, PREVIEW, false, Color.WHITE)
+	draw_rect(PREVIEW, Color.WHITE)
+	Px.outline(self, PREVIEW, Px.SHADOW)
 	var i := _preview_index()
 	if i < 0 or i >= levels.size():
 		return
@@ -186,13 +186,12 @@ func _draw_preview() -> void:
 			Vector2(CanvasModel.W, CanvasModel.H) * PREVIEW_CELL), false)
 	var data: LevelData = levels[i]
 	var y := PREVIEW.end.y + 6
-	var title := "World %d" % data.world
-	PixelFont.draw(self, Vector2(PREVIEW.position.x, y), title, Px.NAVY)
+	PixelFont.draw(self, Vector2(PREVIEW.position.x, y), "World %d" % data.world, Px.NAVY)
 	PixelFont.draw(self, Vector2(PREVIEW.position.x, y + 11), WORLD_NAMES[data.world - 1], Px.TEXT)
 	if not unlocked:
-		PixelFont.draw(self, Vector2(PREVIEW.position.x, y + 28), "Save the file", Px.TEXT_DIM)
-		PixelFont.draw(self, Vector2(PREVIEW.position.x, y + 39), "before it", Px.TEXT_DIM)
-		PixelFont.draw(self, Vector2(PREVIEW.position.x, y + 50), "to unlock.", Px.TEXT_DIM)
+		var lines := ["Save the file", "before it", "to unlock."]
+		for n in lines.size():
+			PixelFont.draw(self, Vector2(PREVIEW.position.x, y + 28 + n * 11), lines[n], Px.TEXT_DIM)
 		return
 	PixelFont.draw(self, Vector2(PREVIEW.position.x, y + 28), "Ink: %d" % data.ink, Px.TEXT)
 	if data.par > 0:
@@ -255,7 +254,7 @@ func _draw_row(i: int) -> void:
 	var cleared := progress.is_cleared(index)
 	var hovered := i == _hover and unlocked
 	if hovered:
-		draw_rect(r, Px.NAVY)
+		draw_rect(r, Color("#dfe6f7"))
 	var icon_pos := r.position + Vector2(5, 4)
 	if cleared:
 		GoalIcon.draw_icon(self, icon_pos, 1.0, progress.has_gold(index))
@@ -264,7 +263,7 @@ func _draw_row(i: int) -> void:
 	else:
 		Px.sprite(self, icon_pos + Vector2(2, 2), LOCK, ICON_COLORS)
 
-	var text_color := Color.WHITE if hovered else (Px.TEXT if unlocked else Px.SHADOW)
+	var text_color := Px.NAVY if hovered else (Px.TEXT if unlocked else Px.SHADOW)
 	PixelFont.draw(self, r.position + Vector2(28, 7), names[i], text_color)
 	var status := "saved" if cleared else ("new" if unlocked else "locked")
 	var par := pars[i] if i < pars.size() else 0
@@ -274,7 +273,7 @@ func _draw_row(i: int) -> void:
 		status = "gold: %d ink" % par
 	if cleared and progress.best_time(index) >= 0.0:
 		status = "%s  %s" % [_clock(progress.best_time(index)), status]
-	var status_color := Color.WHITE if hovered else (Px.NAVY if cleared else Px.TEXT_DIM)
+	var status_color := Color("#b07d12") if status.ends_with("GOLD") else (Px.NAVY if cleared else Px.TEXT_DIM)
 	# The status column leaves room for the scroll arrows at the list's right edge.
 	var inset := 20.0 if _max_top() > 0 else 8.0
 	PixelFont.draw(self, Vector2(r.end.x - inset - PixelFont.width(status), r.position.y + 7), status, status_color)
