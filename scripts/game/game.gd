@@ -17,8 +17,8 @@ const TOOL_CURSORS := preload("res://scripts/ui/tool_cursors.gd")
 const CANVAS_ORIGIN := Vector2(64, 12)
 ## Menus have no bottom strip, so the canvas drops this far to sit in the middle of the screen.
 const MENU_DROP := WindowFrame.MENU_DROP
-## Drawing slows the game only a little, and the blend is quick, so sounds still match what moves.
-const SLOWMO_SCALE := 0.6
+## Drawing slows the game to give time for precise pixel edits on trackpads and mice.
+const SLOWMO_SCALE := 0.45
 const SLOWMO_BLEND := 12.0
 const RESTART_DELAY := 0.3
 const JUMP_LOCK_TIME := 0.2
@@ -642,6 +642,10 @@ func _on_level_saved() -> void:
 	progress.record_save(level_index, gold, _level_time)
 	var sparkle := [Color("#f2c14e"), Color("#fffdf6"), Color("#f2c14e"), Color("#9fb8e8")]
 	fx.burst(Vector2(level.goal * CanvasModel.CELL) + Vector2(8, 8), sparkle, 20, 110.0)
+	if gold:
+		var gold_sparks := [Color("#f2c14e"), Color("#ffe082"), Color("#ffffff"), Color("#d9a21f")]
+		fx.burst(player.center(), gold_sparks, 24, 140.0)
+		_shake(2.0)
 	goal_icon.spin()
 	Sfx.play("gold" if gold else "pick", 1.0 if gold else 1.5, -4.0)
 	toast.show_text("Saved!  %d ink%s" % [used, "  Gold!" if gold else ""])
