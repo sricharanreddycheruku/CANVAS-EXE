@@ -6,26 +6,29 @@ extends RefCounted
 
 const DEFAULT_PATH := "user://progress.cfg"
 const DEFAULT_VOLUME := 8
+## Bumped when a default changes for everyone: a save from an older version gets the new shake once.
+const SETTINGS_VERSION := 2
+## The number of levels.
+const STORY := 16
+## Bumped when the level list changes: saved progress from an older list is dropped, settings stay.
+const LEVELS_VERSION := 2
 
 var path := DEFAULT_PATH
 ## Volumes 0-10 (0 is off), set with the bars in the pause menu.
 var music_volume := DEFAULT_VOLUME
 var sound_volume := DEFAULT_VOLUME
 ## Screen shake strength 0-10 (0 is off), for players who find it uncomfortable.
-var shake := 10
+var shake := 4
 var music_on: bool:
 	get:
 		return music_volume > 0
 var sound_on: bool:
 	get:
 		return sound_volume > 0
-## True once the opening scene has played (or been skipped), so it only shows on first launch.
-var intro_seen := false
 var _cleared := {}
 ## Levels saved within their par ink (gold floppy), and each level's fastest save in seconds.
 var _gold := {}
 var _best_time := {}
-var _trophies := {}
 
 
 func _init(p_path := DEFAULT_PATH) -> void:
@@ -36,7 +39,6 @@ func load_from_disk() -> void:
 	_cleared.clear()
 	_gold.clear()
 	_best_time.clear()
-	_trophies.clear()
 	var config := ConfigFile.new()
 	if config.load(path) != OK:
 		return
@@ -44,9 +46,6 @@ func load_from_disk() -> void:
 		_cleared[int(index)] = true
 	for index in config.get_value("progress", "gold", []):
 		_gold[int(index)] = true
-	for id in config.get_value("progress", "trophies", []):
-		_trophies[str(id)] = true
-	intro_seen = config.get_value("progress", "intro_seen", false)
 	var times: Dictionary = config.get_value("progress", "best_time", {})
 	for index in times:
 		_best_time[int(index)] = float(times[index])
@@ -54,7 +53,15 @@ func load_from_disk() -> void:
 	var old_sound: bool = config.get_value("settings", "sound", true)
 	music_volume = config.get_value("settings", "music_volume", DEFAULT_VOLUME if old_music else 0)
 	sound_volume = config.get_value("settings", "sound_volume", DEFAULT_VOLUME if old_sound else 0)
-	shake = config.get_value("settings", "shake", 10)
+	shake = config.get_value("settings", "shake", 4)
+	if int(config.get_value("progress", "levels_version", 1)) < LEVELS_VERSION:
+		_cleared.clear()
+		_gold.clear()
+		_best_time.clear()
+		save_to_disk()
+	if int(config.get_value("settings", "version", 1)) < SETTINGS_VERSION:
+		shake = 4
+		save_to_disk()
 
 
 func save_to_disk() -> void:
@@ -62,11 +69,11 @@ func save_to_disk() -> void:
 	config.set_value("progress", "cleared", _cleared.keys())
 	config.set_value("progress", "gold", _gold.keys())
 	config.set_value("progress", "best_time", _best_time)
-	config.set_value("progress", "trophies", _trophies.keys())
-	config.set_value("progress", "intro_seen", intro_seen)
+	config.set_value("progress", "levels_version", LEVELS_VERSION)
 	config.set_value("settings", "music_volume", music_volume)
 	config.set_value("settings", "sound_volume", sound_volume)
 	config.set_value("settings", "shake", shake)
+	config.set_value("settings", "version", SETTINGS_VERSION)
 	config.save(path)
 
 
@@ -93,11 +100,6 @@ func set_sound_on(on: bool) -> void:
 	set_sound_volume(DEFAULT_VOLUME if on else 0)
 
 
-func mark_intro_seen() -> void:
-	intro_seen = true
-	save_to_disk()
-
-
 func mark_cleared(index: int) -> void:
 	_cleared[index] = true
 	save_to_disk()
@@ -115,29 +117,17 @@ func record_save(index: int, gold: bool, seconds: float) -> bool:
 	return record
 
 
-## Unlocks a trophy and saves. Returns true only the first time.
-func unlock_trophy(id: String) -> bool:
-	if _trophies.has(id):
-		return false
-	_trophies[id] = true
-	save_to_disk()
-	return true
-
-
-func has_trophy(id: String) -> bool:
-	return _trophies.has(id)
-
-
-func trophy_count() -> int:
-	return _trophies.size()
-
-
 func has_gold(index: int) -> bool:
 	return _gold.has(index)
 
 
+## Gold floppies earned.
 func gold_count() -> int:
-	return _gold.size()
+	var n := 0
+	for index in _gold:
+		if index <= STORY:
+			n += 1
+	return n
 
 
 ## Fastest save of a level in seconds, or -1 if never saved.
@@ -153,8 +143,13 @@ func is_unlocked(index: int) -> bool:
 	return index == 1 or _cleared.has(index) or _cleared.has(index - 1)
 
 
+## Levels saved so far.
 func cleared_count() -> int:
-	return _cleared.size()
+	var n := 0
+	for index in _cleared:
+		if index <= STORY:
+			n += 1
+	return n
 
 
 ## The level to continue from: the first one not saved yet (level 1 once everything is saved).

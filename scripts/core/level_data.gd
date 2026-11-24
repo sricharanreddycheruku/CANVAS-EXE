@@ -6,10 +6,8 @@ var file_name := "untitled.pxl"
 var ink := 0
 var tools: Array[String] = []
 var colors: Array[int] = []
+## Short one-line hint, shown on H, when stuck, or after two fails.
 var hint := ""
-## Short how-to shown in a dialog the first time the level is entered (and on H).
-var intro_title := ""
-var intro: Array[String] = []
 var spawn := Vector2i.ZERO
 var goal := Vector2i.ZERO
 var cells := PackedByteArray()

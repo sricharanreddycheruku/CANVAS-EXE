@@ -56,10 +56,6 @@ static func _parse_header_line(line: String, data: LevelData, errors: Array[Stri
 			data.par = value.to_int()
 		"world":
 			data.world = clampi(value.to_int(), 1, 4)
-		"intro_title":
-			data.intro_title = value
-		"intro":
-			data.intro.append(value)
 		"tools":
 			for tool in _split_list(value):
 				if KNOWN_TOOLS.has(tool):
@@ -123,7 +119,7 @@ static func _split_list(value: String) -> Array[String]:
 
 
 ## Writes `data` in the same text format `parse` reads (used by the level editor to save
-## and share a file). Bugs, intros and the test bot are not written.
+## and share a file). Bugs and the test bot are not written.
 static func to_text(data: LevelData) -> String:
 	var lines: Array[String] = [
 		"name: %s" % data.file_name,
