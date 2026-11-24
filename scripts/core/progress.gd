@@ -25,6 +25,8 @@ var music_on: bool:
 var sound_on: bool:
 	get:
 		return sound_volume > 0
+## When true (toggled with U in level select), all levels are unlocked for jam judges.
+var unlock_all := false
 var _cleared := {}
 ## Levels saved within their par ink (gold floppy), and each level's fastest save in seconds.
 var _gold := {}
@@ -140,7 +142,7 @@ func is_cleared(index: int) -> bool:
 
 
 func is_unlocked(index: int) -> bool:
-	return index == 1 or _cleared.has(index) or _cleared.has(index - 1)
+	return unlock_all or index == 1 or _cleared.has(index) or _cleared.has(index - 1)
 
 
 ## Levels saved so far.
