@@ -95,7 +95,8 @@ func _ready() -> void:
 ## engine has nothing left to report as leaked.
 func _exit_tree() -> void:
 	_player.stop()
-	OS.delay_msec(150)
+	if not OS.has_feature("web"):
+		OS.delay_msec(150)
 	_player.stream = null
 	_streams.clear()
 
