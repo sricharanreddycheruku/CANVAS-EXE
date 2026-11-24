@@ -1,59 +1,43 @@
 extends Node2D
-## Root of CANVAS.EXE. Builds the window, canvas and player in code and runs the
-## title -> level list -> level -> "File saved!" flow. Cleared levels are remembered in
-## Progress, so any saved level can be replayed from the list.
+## Root of CANVAS.EXE. Builds the HUD, canvas and player in code and runs the
+## title -> level -> short "Saved!" pop -> next level flow. Cleared levels are remembered in
+## Progress, so any saved level can be replayed from the level list.
 ##
 ## Screenshot mode, for automated visual checks (arguments after `--`):
-##   --level=N  start on level N (0 = title, -1 = level list, -2 = opening scene, -3 = level editor, 99 = ending)   --frames=K  wait K frames
-##   --shot=PATH  save a PNG and quit           --hold=ACTION  keep an input action held
+##   --level=N  start on level N (0 = title, -1 = level list, -3 = level editor, 99 = ending)   --frames=K  wait K frames
+##   --win  show the save toast on the loaded level   --shot=PATH  save a PNG and quit           --hold=ACTION  keep an input action held
 
-enum State { TITLE, SELECT, PLAY, DIALOG, PAUSE, ENDING, INTRO, EDIT }
+enum State { TITLE, SELECT, PLAY, WON, PAUSE, ENDING, EDIT }
 
-## The first levels show a ghost cursor doing the first move if the player waits without acting.
+## Some levels show a ghost cursor doing the first move if the player waits without acting.
 const GHOST_HINT := preload("res://scripts/fx/ghost_hint.gd")
-const GHOST_LEVELS := 3
-const SOLUTION_OVERLAY := preload("res://scripts/fx/solution_overlay.gd")
-## After this many deaths in a row, the status bar points at Help > Show solution.
-const SOLUTION_AFTER_DEATHS := 4
+## Levels 1-3, plus the first wire level, whose cut is easy to miss.
+const GHOST_LEVELS := [1, 2, 3, 11]
 const TOOL_CURSORS := preload("res://scripts/ui/tool_cursors.gd")
-## A newly opened file loads like a low-resolution picture: big blocks that sharpen to pixels.
-const MOSAIC_SHADER := preload("res://scripts/fx/mosaic.gdshader")
-const MOSAIC_BLOCKS = [16, 8, 4, 2]
-const MOSAIC_STEP := 0.08
-const CANVAS_ORIGIN := Vector2(56, 30)
-const SLOWMO_SCALE := 0.25
-const SLOWMO_BLEND := 6.0
-const RESTART_DELAY := 0.7
-const REWIND_START := 0.18
-const REWIND_STEP := 0.06
+const CANVAS_ORIGIN := Vector2(64, 12)
+## Menus have no bottom strip, so the canvas drops this far to sit in the middle of the screen.
+const MENU_DROP := WindowFrame.MENU_DROP
+## Drawing slows the game only a little, and the blend is quick, so sounds still match what moves.
+const SLOWMO_SCALE := 0.6
+const SLOWMO_BLEND := 12.0
+const RESTART_DELAY := 0.3
 const JUMP_LOCK_TIME := 0.2
 const LEVEL_PATH := "res://levels/%02d.txt"
 const PIP_BITS = [Color("#ffffff"), Color("#23222e"), Color("#f2c14e")]
 const SHAKE_TIME := 0.25
-## Each burn on the boss freezes the action for a moment.
-const HIT_STOP := 0.3
+## The most the canvas ever moves, in pixels, whatever the setting.
+const MAX_SHAKE := 2.0
+## At most one shake in this many seconds.
+const SHAKE_GAP := 0.4
 const WORLD_TRACKS = ["hills", "caves", "blocks", "glitch"]
-## Folder shown before each file name in the file list and title card, one per world.
+## Folder shown before each file name in the level list, one per world.
 const WORLD_DIRS = ["hills", "caves", "blocks", "glitch"]
-const WORLD_NAMES = ["Hills", "Caves", "Blocks", "Glitch"]
-## After this many deaths in a row on one level, the status bar shows its hint.
+const WORLD_NAMES = LevelSelect.WORLD_NAMES
+## The hint shows after this many deaths or restarts in a row on one level, after this many
+## seconds with no edit, or after this many ink-short flashes.
 const HINT_AFTER_DEATHS := 2
-## The controls as keycaps (see Px.keycap): [keys, label].
-const CONTROL_ROWS := [
-	[["A", "D", "LEFT", "RIGHT"], "move"],
-	[["W", "Space", "UP"], "jump"],
-	[["LMB"], "use tool (click own pixel: erase)"],
-	[["RMB"], "pick a colour"],
-	[["1", "2", "3", "4", "5"], "tools"],
-	[["Z"], "undo"],
-	[["Y"], "redo"],
-	[["R"], "restart the level"],
-	[["H"], "level how-to"],
-	[["G"], "show the solution (when stuck)"],
-	[["F11"], "fullscreen (or Alt+Enter)"],
-	[["N", "P"], "next / previous file"],
-	[["Esc"], "pause"],
-]
+const HINT_IDLE := 25.0
+const HINT_AFTER_SHORT := 2
 
 var model := CanvasModel.new()
 var history := History.new()
@@ -64,23 +48,15 @@ var level_pars: Array[int] = []
 var level_worlds: Array[int] = []
 var level_datas: Array = []
 var _seen_ink := 0
-## Attract mode: after this long idle on the title, the game plays a demo by itself.
-const ATTRACT_AFTER := 25.0
-const ATTRACT_DEMO := preload("res://scripts/game/attract_demo.gd")
-const TROPHY_TOAST := preload("res://scripts/ui/trophy_toast.gd")
-var demo: Node2D
-var toast: Node2D
-var title_idle := 0.0
 ## Where refunded ink drops land: the top of the ink meter, in screen space.
-const INK_METER_TOP := Vector2(606, 60)
+const INK_METER_TOP := Vector2(608, 52)
+## The win pop: Pip's floppy bounces and the "Saved!" toast shows for this long, then the next
+## level loads. Any key or click skips it.
+const WIN_TIME := 0.8
+var toast: SavedToast
+var _win_t := 0.0
 var progress := Progress.new()
 var level_index := 0
-## --nointro (screenshots): never open the how-to box.
-var _no_intro := false
-const SAVE_BEAT := 0.45
-## The picture tile the last save brought back (-1: none new), and the picture itself, made once.
-var _restored_tile := -1
-var _landscape_tex: ImageTexture
 var state := State.TITLE
 var time_scale := 1.0
 
@@ -93,24 +69,11 @@ var player: Player
 var tools: ToolController
 var fx: FxLayer
 var ghost: Node2D
-var solution: Node2D
-## The level whose solution was shown: no gold floppy for it until another level is loaded.
-var _solution_level := -1
 var _dust_t := 0.0
-## Counts down to the next step of the rewind that undoes the player's strokes after a death.
-var _rewind_in := INF
-var _rewind_pitch := 0.0
 ## The cursor now showing ("tool@scale"), so it is only swapped when something changes.
 var _cursor_key := ""
-var mosaic: ColorRect
-var _mosaic_pending := false
-var _mosaic_t := INF
-var dialog: DialogBox
 var pause: PauseMenu
-var transition: Transition
-var controls: ControlsPanel
 var ending: EndingScreen
-var cold_open: ColdOpen
 var world: Node2D
 var glitch_layer: GlitchLayer
 var bug_layer: BugLayer
@@ -119,22 +82,25 @@ var rules: LevelRules
 
 var _jump_lock := 0.0
 var _death_token := 0
-var _deaths := 0
-var _intros_seen := {}
+## Deaths and restarts on the current level; the hint shows after HINT_AFTER_DEATHS of them.
+var _fails := 0
+## Seconds of play since the last edit, and ink-short flashes, on the way to a hint.
+var _idle := 0.0
+var _shorts := 0
 var _start_level := 0
 var _has_level_arg := false
 var _shot_path := ""
 var _shot_frames := 30
+var _win_shot := false
 var _held_actions: Array[String] = []
 var _frame_count := 0
-var _hit_stop := 0.0
 var _shake_time := 0.0
+var _shake_cool := 0.0
 var _shake_strength := 0.0
 ## Seconds of play in the current level (slowed time counts slowed), for the best-time record.
 var _level_time := 0.0
 var editor := LevelEditor.new(self)
 var menu := MenuRouter.new(self)
-var timelapse := Timelapse.new(self)
 
 
 func _ready() -> void:
@@ -146,9 +112,7 @@ func _ready() -> void:
 	_find_levels()
 	_build_scene()
 	_parse_args()
-	if _start_level == -2 or (not _has_level_arg and not progress.intro_seen):
-		show_cold_open()
-	elif _start_level == 99:
+	if _start_level == 99:
 		_show_ending()
 	elif _start_level == -3:
 		editor.show()
@@ -191,10 +155,6 @@ func _build_scene() -> void:
 	world.add_child(glitch_layer)
 	title = TitleScreen.new()
 	world.add_child(title)
-	cold_open = ColdOpen.new()
-	cold_open.visible = false
-	world.add_child(cold_open)
-	cold_open.finished.connect(_on_cold_open_finished)
 	ending = EndingScreen.new()
 	ending.visible = false
 	world.add_child(ending)
@@ -214,44 +174,14 @@ func _build_scene() -> void:
 	world.add_child(fx)
 	ghost = GHOST_HINT.new()
 	world.add_child(ghost)
-	solution = SOLUTION_OVERLAY.new()
-	world.add_child(solution)
-	mosaic = ColorRect.new()
-	mosaic.size = Vector2(CanvasModel.W, CanvasModel.H) * CanvasModel.CELL
-	mosaic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var mat := ShaderMaterial.new()
-	mat.shader = MOSAIC_SHADER
-	mosaic.material = mat
-	mosaic.visible = false
-	world.add_child(mosaic)
-	world.add_child(timelapse.badge)
+	toast = SavedToast.new()
+	world.add_child(toast)
 
-	dialog = DialogBox.new()
-	dialog.visible = false
-	add_child(dialog)
 	pause = PauseMenu.new()
 	pause.visible = false
 	add_child(pause)
 	pause.chosen.connect(menu.on_pause_chosen)
 	pause.slider_changed.connect(menu.on_slider_changed)
-	controls = ControlsPanel.new()
-	controls.visible = false
-	add_child(controls)
-	controls.closed.connect(menu.on_controls_closed)
-	transition = Transition.new()
-	transition.visible = false
-	transition.bg = Px.FACE
-	transition.checker = Color("#b4b4b4")
-	transition.fg = Px.TEXT
-	transition.accent = Px.NAVY
-	add_child(transition)
-	toast = TROPHY_TOAST.new()
-	add_child(toast)
-	# Last child, so it sees input before the dialog and the transition and can end the demo.
-	demo = ATTRACT_DEMO.new()
-	demo.game = self
-	add_child(demo)
-
 	player.jumped.connect(_on_jumped)
 	player.landed.connect(_on_landed)
 	player.bounced.connect(_on_bounced)
@@ -260,24 +190,19 @@ func _build_scene() -> void:
 	player.died.connect(_on_player_died)
 	player.reached_goal.connect(_on_level_saved)
 	tools.sfx.connect(Sfx.play)
-	tools.message.connect(frame.show_message)
+	tools.message.connect(func(text: String, is_error: bool): if state == State.EDIT: frame.show_message(text, is_error))
 	tools.ink_short.connect(_on_ink_short)
 	tools.edited.connect(_on_edited)
-	tools.undone.connect(func(refund: int): if refund > 0: _award("refund"))
-	tools.squashed.connect(_award.bind("squash"))
 	tools.state_changed.connect(frame.queue_redraw)
-	tools.hover_info.connect(frame.set_hover_info)
 	frame.tool_pressed.connect(tools.select_tool)
 	frame.color_pressed.connect(tools.select_color)
 	frame.undo_pressed.connect(tools.undo)
 	frame.redo_pressed.connect(tools.redo)
 	frame.restart_pressed.connect(menu.ask_restart)
-	frame.menu_item.connect(menu.on_menu_item)
-	level_select.level_chosen.connect(go_to_level)
+	level_select.level_chosen.connect(load_level)
 	level_select.locked_clicked.connect(_on_locked_clicked)
 	level_select.editor_chosen.connect(editor.open_from_menu)
 	tools.marker_placed.connect(editor.on_marker_placed)
-	dialog.closed.connect(menu.on_dialog_closed)
 
 
 func _parse_args() -> void:
@@ -290,39 +215,15 @@ func _parse_args() -> void:
 			_shot_frames = value.to_int()
 		elif arg.begins_with("--shot="):
 			_shot_path = value
+		elif arg == "--win":
+			_win_shot = true
 		elif arg.begins_with("--hold="):
 			_held_actions.append(value)
-		elif arg == "--nointro":
-			_no_intro = true
 
 
-## Changes level with the screen transition: blocks wipe in, a title card, then the level.
-func go_to_level(index: int, hold := 0.8) -> void:
-	if transition.is_busy():
-		return
-	var label := ""
-	var title := "Opening file"
-	if index == 0 and editor.current != null:
-		label = "my_drawings/" + editor.current.file_name
-	else:
-		if level_paths.is_empty():
-			return
-		index = clampi(index, 1, level_paths.size())
-		label = level_names[index - 1]
-		# The first file of each world gets a world card and a longer hold.
-		var world := level_worlds[index - 1]
-		if index == 1 or level_worlds[index - 2] != world:
-			title = "World %d - %s" % [world, WORLD_NAMES[world - 1]]
-			if hold > 0.0:
-				hold = maxf(hold, 1.4)
-	state = State.DIALOG
-	Sfx.play("click")
-	_mosaic_pending = true
-	transition.play(title, label, load_level.bind(index), hold)
-
-
-## Level 0 is the level editor's own file.
-func load_level(index: int) -> void:
+## Loads a level at once, with no screen transition. Level 0 is the level editor's own file.
+## Dying or restarting keeps the count towards the hint; any other load resets it.
+func load_level(index: int, keep_fails := false) -> void:
 	var errors: Array[String] = []
 	if index == 0 and editor.current != null:
 		level_index = 0
@@ -333,10 +234,8 @@ func load_level(index: int) -> void:
 			return
 		level_index = clampi(index, 1, level_paths.size())
 		level = LevelLoader.load_file(level_paths[level_index - 1], errors)
-	_deaths = 0
-	_hit_stop = 0.0
-	if level_index != _solution_level or index == 0:
-		_solution_level = -1
+	if not keep_fails:
+		_fails = 0
 	for error in errors:
 		push_error(error)
 	model.load_cells(level.cells)
@@ -346,8 +245,6 @@ func load_level(index: int) -> void:
 	player.spawn(level.spawn)
 	rules = LevelRules.new(level, model)
 	view.world = level.world
-	player.dark_paper = level.world == 4
-	view.sketch = Sketches.build(level.cells, level.world, hash(level.file_name), [level.spawn, level.goal])
 	rules.step(model, player.rect(), 0.0)
 	bug_layer.bugs = rules.bugs
 	bug_layer.visible = true
@@ -365,7 +262,7 @@ func load_level(index: int) -> void:
 	title.visible = false
 	level_select.visible = false
 	ending.visible = false
-	cold_open.visible = false
+	toast.visible = false
 	Music.play("boss" if rules.core_start() > 0 else WORLD_TRACKS[level.world - 1])
 	tools.enabled = true
 	tools.free_edit = false
@@ -373,10 +270,7 @@ func load_level(index: int) -> void:
 	tools.bugs = rules.bugs
 	fx.clear()
 	_seen_ink = history.ink
-	timelapse.begin(model.cells_copy())
-	solution.setup(level.bot if level_index >= 1 else [])
-	solution.visible = _solution_level == level_index
-	ghost.setup(level.bot[0] if level_index >= 1 and level_index <= GHOST_LEVELS and not level.bot.is_empty() \
+	ghost.setup(level.bot[0] if level_index in GHOST_LEVELS and not level.bot.is_empty() \
 			and not progress.is_cleared(level_index) else "")
 	frame.editor = false
 	frame.set_level(level, level_index, level_paths.size(), history, tools)
@@ -385,58 +279,39 @@ func load_level(index: int) -> void:
 	_level_time = 0.0
 	_jump_lock = JUMP_LOCK_TIME
 	_death_token += 1
-	if level_index > 0 and not _no_intro and not _intros_seen.has(level_index) and not progress.is_cleared(level_index):
-		_intros_seen[level_index] = true
-		show_intro()
+	_idle = 0.0
+	_shorts = 0
+	if _fails >= HINT_AFTER_DEATHS:
+		show_hint()
 
 
-## Opens the level's how-to dialog, if it has one.
-func show_intro() -> void:
-	if level.intro.is_empty():
+## The level's one-line hint, shown when the player seems stuck or presses H.
+func show_hint() -> void:
+	if level != null and not level.hint.is_empty():
 		frame.show_message(level.hint)
-		return
-	var title_text := level.intro_title if not level.intro_title.is_empty() else "How to play"
-	# The first level keeps its gap in view under the box.
-	menu.open_dialog(title_text, level.intro, "info", _resume_play, 36.0 if level_index == 1 else -1.0)
 
 
+## Starts the level again at once. It counts as a fail towards the hint.
 func restart_level() -> void:
-	load_level(level_index)
+	_fails += 1
+	load_level(level_index, true)
 
 
 func show_title() -> void:
 	_enter_menu(State.TITLE)
 	title.visible = true
-	title.crowned = progress.gold_count() >= level_paths.size()
-	title.set_picture(_landscape_picture(), _restored_tiles())
+	title.crowned = progress.gold_count() >= Progress.STORY
 	Music.play("title")
-	frame.set_menu("welcome.pxl", "Welcome to CANVAS.EXE! Click anywhere or press Enter to start.")
+	frame.set_menu()
 
 
-## First launch only: the drawing gets eaten, then the logo drops onto the title screen.
-## A soft pad and glitch crackles play until the title music starts.
-func show_cold_open() -> void:
-	_enter_menu(State.INTRO)
-	Music.play("intro")
-	_load_blank()
-	cold_open.start()
-	frame.set_menu("landscape.pxl", "Press any key to skip.")
-
-
-func _on_cold_open_finished() -> void:
-	if state != State.INTRO:
-		return
-	progress.mark_intro_seen()
-	show_title()
-
-
-## The "Open file" list: replay any saved level, or continue with the next new one.
+## The level list: replay any saved level, or continue with the next new one.
 func show_level_select() -> void:
 	_enter_menu(State.SELECT)
 	level_select.setup(level_names, progress, level_pars, level_datas)
 	level_select.visible = true
 	Music.play("title")
-	frame.set_menu("Open file", "Click a file to open it. Saved files can be replayed any time.")
+	frame.set_menu()
 
 
 ## Empty canvas, so the title ground does not show under a full-screen picture.
@@ -450,22 +325,19 @@ func _enter_menu(new_state: State) -> void:
 	if state == State.EDIT and new_state != State.EDIT:
 		editor.save()
 	state = new_state
-	timelapse.step_index = -1
 	frame.editor = false
 	tools.free_edit = false
 	_death_token += 1
-	model.load_cells(_title_cells())
+	_load_blank()
 	title.visible = false
 	level_select.visible = false
 	ending.visible = false
-	cold_open.visible = false
+	toast.visible = false
 	pause.close()
-	controls.visible = false
 	player.visible = false
 	goal_icon.visible = false
 	rules = null
 	view.world = 0
-	view.sketch = null
 	glitch_layer.visible = false
 	bug_layer.bugs = null
 	tools.bugs = null
@@ -473,40 +345,17 @@ func _enter_menu(new_state: State) -> void:
 	tools.cancel()
 	fx.clear()
 	ghost.setup("")
-	solution.visible = false
-
-
-## A little decorative scene under the title: ground with a spring, hot pixels and water.
-func _title_cells() -> PackedByteArray:
-	var cells := PackedByteArray()
-	cells.resize(CanvasModel.W * CanvasModel.H)
-	for x in CanvasModel.W:
-		for y in [16, 17]:
-			cells[y * CanvasModel.W + x] = Mat.BLACK
-	for x in range(3, 7):
-		cells[16 * CanvasModel.W + x] = Mat.RED
-	for x in range(24, 29):
-		cells[16 * CanvasModel.W + x] = Mat.BLUE
-	cells[15 * CanvasModel.W + 13] = Mat.GREEN
-	cells[15 * CanvasModel.W + 18] = Mat.LOCKED
-	return cells
 
 
 func _process(delta: float) -> void:
 	_jump_lock = maxf(_jump_lock - delta, 0.0)
 	_update_shake(delta)
-	_rewind(delta)
 	_update_cursor()
-	_update_mosaic(delta)
-	timelapse.update(delta)
-	if state == State.TITLE and not demo.running and not transition.is_busy() and not dialog.is_open:
-		title_idle += delta
-		if title_idle >= ATTRACT_AFTER:
-			title_idle = 0.0
-			demo.start()
-	elif not demo.running:
-		title_idle = 0.0
-	ghost.tick(delta, state == State.PLAY and not transition.is_busy(),
+	if state == State.WON:
+		_win_t -= delta
+		if _win_t <= 0.0:
+			_advance()
+	ghost.tick(delta, state == State.PLAY,
 			history != null and (history.can_undo() or tools.is_stroking()
 			or (level != null and tools.palette.size() > level.colors.size())))
 	editor.tick(delta)
@@ -515,17 +364,14 @@ func _process(delta: float) -> void:
 	for action in _held_actions:
 		Input.action_press(action)
 	_frame_count += 1
+	if _win_shot and _frame_count == 5:
+		_on_level_saved()
 	if _frame_count == _shot_frames:
 		_save_screenshot()
 
 
 func _physics_process(delta: float) -> void:
-	if transition.is_busy():
-		return
 	if state != State.PLAY:
-		return
-	if _hit_stop > 0.0:
-		_hit_stop -= delta
 		return
 	var target := SLOWMO_SCALE if tools.is_stroking() else 1.0
 	time_scale = move_toward(time_scale, target, delta * SLOWMO_BLEND)
@@ -536,6 +382,10 @@ func _physics_process(delta: float) -> void:
 	player.step(delta * time_scale)
 	_run_dust(delta * time_scale)
 	_level_time += delta
+	_idle += delta
+	if _idle >= HINT_IDLE:
+		_idle = 0.0
+		show_hint()
 	if rules != null and player.alive:
 		_show_events(rules.step(model, player.rect(), delta * time_scale))
 
@@ -548,21 +398,13 @@ func _show_events(events: Dictionary) -> void:
 		fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 8), [Mat.shade(Mat.CORE), Mat.color(Mat.GLITCH), Mat.color(Mat.RED)], 8, 120.0)
 	if not (events["burnt"] as Array).is_empty():
 		Sfx.play("burn", randf_range(0.9, 1.2))
-		if rules.core_start() > 0:
-			_shake(6.0)
-			_hit_stop = HIT_STOP
-		else:
-			_shake(3.0)
-		glitch_layer.flash = 0.15
+		_shake(3.0)
 		glitch_layer.hurt = 0.5
 		if rules.core_start() > 0 and glitch_layer.dying < 0.0 and glitch_layer.since_said() > 1.2:
 			var nervous := glitch_layer.health <= GlitchLayer.LOW_HEALTH and randf() < 0.5
 			glitch_layer.say(GlitchLayer.LOW_LINES if nervous else GlitchLayer.HURT_LINES)
 	if not (events["spread"] as Array).is_empty():
 		Sfx.play("glitch", randf_range(0.8, 1.2), -4.0)
-		glitch_layer.flash = 0.08
-		if rules.core_start() > 0:
-			_shake(1.0)
 	if events["phase"] > 0:
 		Sfx.play("glitch", 0.45, 2.0)
 		Sfx.play("burn", 0.6)
@@ -570,9 +412,9 @@ func _show_events(events: Dictionary) -> void:
 		glitch_layer.tear = GlitchLayer.TEAR_TIME
 		glitch_layer.say(GlitchLayer.PHASE_LINES[events["phase"]])
 		if events["phase"] == 2:
-			frame.show_message("It poisons your pool and spits now! Run to the next pool before it drains.")
+			frame.show_message("Run to the next pool!")
 		else:
-			frame.show_message("Last layer! Cross to the last pool, then burn it!")
+			frame.show_message("Last layer!")
 	if events["spat"]:
 		Sfx.play("glitch", 1.8, -6.0)
 	if not (events["drained"] as Array).is_empty():
@@ -582,13 +424,15 @@ func _show_events(events: Dictionary) -> void:
 			fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 8), [Mat.color(Mat.BLUE), Color.WHITE], 4, 70.0)
 	for cell in events["landed"]:
 		fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 8), [Mat.shade(Mat.CORE), Mat.color(Mat.GLITCH)], 12, 110.0)
+	if not (events["landed"] as Array).is_empty():
 		Sfx.play("crunch", 0.7)
 	for cell in events["splashed"]:
 		fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 4), [Mat.color(Mat.BLUE), Color.WHITE], 10, 90.0)
 		Sfx.play("swim", 1.3, -3.0)
 	for cell in events["eaten"]:
-		Sfx.play("crunch", randf_range(0.9, 1.3), -3.0)
 		fx.pop(cell, Mat.color(Mat.BLACK))
+	if not (events["eaten"] as Array).is_empty():
+		Sfx.play("crunch", randf_range(0.9, 1.3), -3.0)
 	for cell in events["bug_died"]:
 		fx.burst(Vector2(cell * CanvasModel.CELL) + Vector2(8, 8), [BugLayer.COLORS["g"], BugLayer.COLORS["G"]], 10, 90.0)
 	if events["defeated"]:
@@ -600,37 +444,28 @@ func _show_events(events: Dictionary) -> void:
 		_shake(6.0)
 		var core_at := (glitch_layer.death_center() + Vector2(0.5, 0.5)) * CanvasModel.CELL
 		fx.burst(core_at, [Mat.shade(Mat.CORE), Mat.color(Mat.GLITCH), Color("#f2c14e")], 60, 220.0)
-		frame.show_message("GLITCH.EXE has stopped responding. The floppy disk is free: save the file!")
+		frame.show_message("GLITCH.EXE stopped. Save the file!")
 	if events["bitten"]:
 		player.kill()
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if timelapse.is_playing():
-		var pressed: bool = (event is InputEventKey and event.pressed and not event.is_echo()) \
-				or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
-		if pressed:
-			get_viewport().set_input_as_handled()
-			timelapse.end()
-		return
 	match state:
-		State.INTRO:
-			var key: bool = event is InputEventKey and event.pressed and not event.is_echo()
-			var click := event is InputEventMouseButton and (event as InputEventMouseButton).pressed
-			if key or click:
+		State.WON:
+			var pressed: bool = (event is InputEventKey and event.pressed and not event.is_echo()) \
+					or (event is InputEventMouseButton and (event as InputEventMouseButton).pressed)
+			if pressed:
 				get_viewport().set_input_as_handled()
-				cold_open.skip()
+				_advance()
 		State.TITLE:
 			var clicked := event is InputEventMouseButton and (event as InputEventMouseButton).pressed
 			if event.is_action_pressed("confirm") or clicked:
 				get_viewport().set_input_as_handled()
 				Sfx.play("click")
-				show_level_select()
-			elif event.is_action_pressed("back"):
-				get_tree().quit()
+				load_level(progress.next_level(Progress.STORY))
 		State.SELECT:
 			if event.is_action_pressed("confirm"):
-				go_to_level(progress.next_level(level_paths.size()))
+				load_level(progress.next_level(Progress.STORY))
 			elif event.is_action_pressed("back"):
 				show_title()
 			elif event is InputEventKey and event.pressed and not event.is_echo() \
@@ -651,22 +486,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			elif event.is_action_pressed("restart"):
 				menu.ask_restart()
 			elif event.is_action_pressed("help"):
-				show_intro()
-			elif event.is_action_pressed("solution"):
-				toggle_solution()
-			elif level_index == 0 and (event.is_action_pressed("back") or event.is_action_pressed("next_level") \
-					or event.is_action_pressed("prev_level")):
-				if event.is_action_pressed("back"):
-					editor.show()
-			elif event.is_action_pressed("next_level"):
-				if level_index < level_paths.size() and progress.is_unlocked(level_index + 1):
-					go_to_level(level_index + 1, 0.5)
-				elif level_index < level_paths.size():
-					_on_locked_clicked(level_index + 1)
-				else:
-					Sfx.play("error")
-			elif event.is_action_pressed("prev_level"):
-				go_to_level(level_index - 1, 0.5)
+				show_hint()
+			elif level_index == 0 and event.is_action_pressed("back"):
+				editor.show()
 			elif event.is_action_pressed("back"):
 				menu.open_pause()
 			else:
@@ -680,11 +502,7 @@ func _on_ink_changed(_ink: int, _max_ink: int) -> void:
 
 
 func _on_edited(cells: Array, origin: Vector2i) -> void:
-	if state == State.PLAY:
-		var mats: Array[int] = []
-		for cell in cells:
-			mats.append(model.get_cell(cell))
-		timelapse.record(cells, mats)
+	_idle = 0.0
 	if state == State.EDIT:
 		editor.mark_dirty()
 	elif history.ink > _seen_ink and not cells.is_empty():
@@ -696,43 +514,50 @@ func _on_edited(cells: Array, origin: Vector2i) -> void:
 		fx.ink_drops(center, meter, clampi((history.ink - _seen_ink) * 2, 3, 10), 0.05)
 		frame.pulse_ink()
 	_seen_ink = history.ink
+	view.pop(cells)
 	for cell in cells:
 		var m := model.get_cell(cell)
 		var color := Mat.color(m) if m != Mat.PAPER else Px.SHADOW
 		fx.pop(cell, color, Vector2(cell - origin).length() * 0.012)
+	if cells.size() <= 6 and cells.all(func(c): return model.get_cell(c) == Mat.PAPER):
+		for cell in cells:
+			fx.burst(CanvasModel.cell_rect(cell).get_center(), [Px.SHADOW, Color("#d8d0bc")], 3, 35.0)
 	frame.queue_redraw()
 
 
-func _on_ink_short(needed: int, have: int, is_fill: bool) -> void:
+func _on_ink_short(_needed: int, _have: int, _is_fill: bool) -> void:
 	frame.flash_ink()
-	if not is_fill:
-		frame.show_message("Out of ink! Press Z to undo an edit and get its ink back.", true)
-		return
-	menu.open_dialog("Error", [
-		"Out of ink!",
-		"This fill needs %d ink, you have %d." % [needed, have],
-		"Fills spread to every connected pixel. Close the area off first?",
-	], "error", _resume_play)
+	_shorts += 1
+	if _shorts == HINT_AFTER_SHORT:
+		show_hint()
+
+
+func _origin() -> Vector2:
+	return CANVAS_ORIGIN + (Vector2(0, MENU_DROP) if frame.menu_mode else Vector2.ZERO)
 
 
 func _shake(strength: float) -> void:
-	_shake_strength = strength * progress.shake / 10.0
+	if _shake_cool > 0.0:
+		return
+	_shake_cool = SHAKE_GAP
+	_shake_strength = minf(strength * progress.shake / 10.0, MAX_SHAKE)
 	_shake_time = SHAKE_TIME
 
 
 ## Jolts the canvas, decaying over SHAKE_TIME. The canvas is the World node, so Pip and the pixels move together.
 func _update_shake(delta: float) -> void:
+	_shake_cool = maxf(_shake_cool - delta, 0.0)
 	if _shake_time <= 0.0:
-		world.position = CANVAS_ORIGIN
+		world.position = _origin()
 		return
 	_shake_time = maxf(_shake_time - delta, 0.0)
 	var amount := _shake_strength * _shake_time / SHAKE_TIME
 	var jolt := Vector2(randf_range(-amount, amount), randf_range(-amount, amount))
-	world.position = CANVAS_ORIGIN + jolt.round()
+	world.position = _origin() + jolt.round()
 
 
 func _on_player_died() -> void:
-	_deaths += 1
+	_fails += 1
 	Sfx.play("death")
 	_shake(4.0)
 	fx.dissolve(player.position, player.current_rows(), Player.COLORS, player.facing < 0)
@@ -740,26 +565,7 @@ func _on_player_died() -> void:
 	tools.cancel()
 	tools.enabled = false
 	_death_token += 1
-	_rewind_in = REWIND_START
-	_rewind_pitch = 0.0
 	get_tree().create_timer(RESTART_DELAY).timeout.connect(_restart_after_death.bind(_death_token))
-
-
-## While Pip is gone, the strokes come off the canvas one by one, newest first, like holding Undo.
-func _rewind(delta: float) -> void:
-	if state != State.PLAY or player.alive or history == null or not history.can_undo():
-		_rewind_in = INF
-		return
-	_rewind_in -= delta
-	if _rewind_in > 0.0:
-		return
-	_rewind_in = REWIND_STEP
-	var cmd := history.undo(model)
-	_rewind_pitch += 0.08
-	Sfx.play("click", 1.0 + _rewind_pitch, -4.0)
-	for i in cmd.cells.size():
-		var id: int = cmd.after[i]
-		fx.pop(cmd.cells[i], Mat.color(id) if id != Mat.PAPER else Mat.color(cmd.before[i]), i * 0.01)
 
 
 func _on_landed() -> void:
@@ -775,7 +581,6 @@ func _on_jumped() -> void:
 
 
 func _on_splashed() -> void:
-	_award("splash")
 	Sfx.play("swim", 0.7)
 	var at := Vector2(player.center().x, player.rect().end.y - 2)
 	fx.burst(at, [Mat.color(Mat.BLUE), Mat.shade(Mat.BLUE), Color.WHITE], 14, 110.0)
@@ -797,163 +602,72 @@ func _on_bounced() -> void:
 	Sfx.play("spring")
 	var feet := Vector2(player.center().x, player.rect().end.y)
 	fx.burst(feet, [Mat.color(Mat.GREEN), Mat.shade(Mat.GREEN), Color.WHITE], 14, 130.0)
-	_shake(1.5)
 
 
+## Pip comes back at the start with the player's edits kept. Levels with moving parts
+## (corruption, bugs) start over instead, so they begin fresh.
 func _restart_after_death(token: int) -> void:
-	if token == _death_token and state == State.PLAY:
-		var deaths := _deaths
-		restart_level()
-		_deaths = deaths
-		if _deaths >= SOLUTION_AFTER_DEATHS and solution.has_solution() and not solution.visible:
-			frame.show_message("Stuck? Press G to see the solution (no gold floppy then).")
-		elif _deaths >= HINT_AFTER_DEATHS and not level.hint.is_empty():
-			frame.show_message("Hint: " + level.hint)
+	if token != _death_token or state != State.PLAY:
+		return
+	if level.corrupt > 0.0 or not level.bugs.is_empty():
+		load_level(level_index, true)
+		return
+	player.spawn(level.spawn)
+	tools.enabled = true
+	_jump_lock = JUMP_LOCK_TIME
 
 
-## A locked file asks before opening, so anyone short on time can still jump ahead.
+## A locked file opens anyway, so anyone short on time can still jump ahead.
 func _on_locked_clicked(index: int) -> void:
-	Sfx.play("error")
-	if index < 1 or index > level_paths.size():
-		return
-	tools.cancel()
-	menu.confirm("Locked file", ["%s is locked until the file before it is saved." % level_names[index - 1].get_file(),
-			"Open it anyway?"], "Open", go_to_level.bind(index, 0.5), menu.back_to(state))
-
-
-## G: shows or hides the level's solution. Seeing it costs the gold floppy for this file.
-func toggle_solution() -> void:
-	if not solution.has_solution():
-		Sfx.play("error")
-		frame.show_message("No solution for this file. You're on your own!")
-		return
-	solution.visible = not solution.visible
-	Sfx.play("click")
-	if solution.visible:
-		_solution_level = level_index
-		frame.show_message("Solution: follow the numbered pixels. G hides it.")
-
-
-## Unlocks a trophy and shows the toast. The title demo plays by itself, so only "hands_off" counts there.
-func _award(id: String) -> void:
-	if demo.running and id != "hands_off":
-		return
-	if progress.unlock_trophy(id):
-		toast.push(Trophies.name_of(id))
-
-
-## Leaves attract mode and goes back to the title.
-func end_demo() -> void:
-	demo.stop()
-	transition.cancel_pending()
-	title_idle = 0.0
-	show_title()
+	if index >= 1 and index <= level_paths.size():
+		Sfx.play("click")
+		load_level(index)
 
 
 func _on_level_saved() -> void:
 	tools.cancel()
-	if demo.running:
-		_shake(2.0)
-		fx.burst(Vector2(level.goal * CanvasModel.CELL) + Vector2(8, 8),
-				[Mat.color(Mat.RED), Mat.color(Mat.GREEN), Mat.color(Mat.BLUE), Color("#f2c14e")], 40, 180.0)
-		Sfx.play("save")
-		return
 	if level_index == 0:
 		editor.on_file_saved()
 		return
 	var used := history.max_ink - history.ink
-	var gold := level.par > 0 and used <= level.par and _solution_level != level_index
-	var had_gold := progress.has_gold(level_index)
-	_restored_tile = -1 if progress.is_cleared(level_index) else Landscape.tile_for_level(level_index)
-	var record := progress.record_save(level_index, gold, _level_time)
-	_award("first_save")
-	if gold:
-		_award("gold")
-	if _level_time < 10.0:
-		_award("speedy")
-	if level_index == level_paths.size():
-		_award("boss")
-	if progress.gold_count() >= level_paths.size():
-		_award("perfect")
-	_shake(3.0)
-	var confetti := [Mat.color(Mat.RED), Mat.color(Mat.GREEN), Mat.color(Mat.BLUE), Color("#f2c14e")]
-	fx.burst(Vector2(level.goal * CanvasModel.CELL) + Vector2(8, 8), confetti, 70, 220.0)
-	fx.rain(confetti, 90)
-	fx.flash(Color.WHITE, 0.25)
+	var gold := level.par > 0 and used <= level.par
+	progress.record_save(level_index, gold, _level_time)
+	var sparkle := [Color("#f2c14e"), Color("#fffdf6"), Color("#f2c14e"), Color("#9fb8e8")]
+	fx.burst(Vector2(level.goal * CanvasModel.CELL) + Vector2(8, 8), sparkle, 20, 110.0)
 	goal_icon.spin()
-	Sfx.play("pick", 1.5, -4.0)
-	# A short beat to enjoy the save before the box opens.
-	var saved_index := level_index
-	await get_tree().create_timer(SAVE_BEAT).timeout
-	if state != State.PLAY or level_index != saved_index or not player.won:
-		return
-	var last := level_index >= level_paths.size()
-	timelapse.finish(model.cells_copy(), [
-		"%s was saved!" % level.file_name,
-		"Ink used: %d of %d   Time: %s%s" % [used, history.max_ink, LevelSelect._clock(_level_time), "  (best!)" if record else ""],
-		_gold_line(gold, had_gold),
-		"That was the last file!" if last else "Click OK for the next file.",
-	])
-	dialog.start_save(level.file_name, gold, gold and not had_gold)
+	Sfx.play("gold" if gold else "pick", 1.0 if gold else 1.5, -4.0)
+	toast.show_text("Saved!  %d ink%s" % [used, "  Gold!" if gold else ""])
+	state = State.WON
+	_win_t = WIN_TIME
 
 
-## Puts the drawing on the open "File saved" box: one tile back for every saved file. The tile this
-## save brought back wipes in the first time the box opens.
-func attach_restored_picture() -> void:
-	if level_index < 1 or level_paths.size() != Landscape.TILES:
-		return
-	dialog.attach_picture(_landscape_picture(), _restored_tiles(), _restored_tile)
-	_restored_tile = -1
-
-
-func _landscape_picture() -> ImageTexture:
-	if _landscape_tex == null:
-		_landscape_tex = ImageTexture.create_from_image(Landscape.make())
-	return _landscape_tex
-
-
-## Which tiles of the drawing are back: one per saved file.
-func _restored_tiles() -> Array[bool]:
-	var back: Array[bool] = []
-	back.resize(Landscape.TILES)
-	for i in range(1, level_paths.size() + 1):
-		if progress.is_cleared(i):
-			back[Landscape.tile_for_level(i)] = true
-	return back
-
-
-func _gold_line(gold: bool, had_gold: bool) -> String:
-	if level.par <= 0:
-		return ""
-	if _solution_level == level_index and not had_gold:
-		return "No gold this time: you looked at the solution."
-	if gold:
-		return "Gold floppy kept!" if had_gold else "GOLD FLOPPY! You saved it with %d ink or less." % level.par
-	return "Gold floppy: save it using %d ink or less." % level.par
-
-
-func _on_saved_ok() -> void:
-	if level_index < level_paths.size():
-		go_to_level(level_index + 1)
-		return
-	_show_ending()
+## Ends the win pop: on to the next level, or the ending after the last one.
+func _advance() -> void:
+	state = State.PLAY
+	toast.visible = false
+	if level_index < Progress.STORY:
+		load_level(level_index + 1)
+	else:
+		_show_ending()
 
 
 func _show_ending() -> void:
 	_enter_menu(State.ENDING)
 	_load_blank()
 	ending.visible = true
-	ending.crowned = progress.gold_count() >= level_paths.size()
+	ending.crowned = progress.gold_count() >= Progress.STORY
 	ending.start()
 	var golds := progress.gold_count()
-	ending.stats = "%d of %d files saved, %d gold %s" % [progress.cleared_count(), level_paths.size(), golds,
+	ending.stats = "%d of %d files saved, %d gold %s" % [progress.cleared_count(), Progress.STORY, golds,
 			"floppy" if golds == 1 else "floppies"]
 	Music.play("ending")
-	frame.set_menu("THE END", "Every file is saved. Press Enter to open the file list.")
+	frame.set_menu()
 
 
 func _resume_play() -> void:
 	state = State.PLAY
+	if not player.alive:
+		_restart_after_death(_death_token)
 	tools.enabled = true
 	_jump_lock = JUMP_LOCK_TIME
 
@@ -965,17 +679,15 @@ func _save_screenshot() -> void:
 	get_tree().quit()
 
 
-## On big screens the window opens at the largest whole-number scale that fits (3x on 1440p,
-## 5x on 4K) instead of the default 2x. It never shrinks below the project size.
+## Leaving fullscreen: the window takes the largest whole-number scale that fits (3x on 1440p,
+## 5x on 4K), and never less than 2x.
 func _fit_window() -> void:
 	if OS.has_feature("web") or DisplayServer.get_name() == "headless" or Engine.get_write_movie_path() != "":
 		return
 	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
 		return
 	var room := DisplayServer.screen_get_usable_rect(DisplayServer.window_get_current_screen())
-	var scale := mini((room.size.x - 16) / 640, (room.size.y - 48) / 360)
-	if scale <= 2:
-		return
+	var scale := maxi(2, mini((room.size.x - 16) / 640, (room.size.y - 48) / 360))
 	var size := Vector2i(640, 360) * scale
 	DisplayServer.window_set_size(size)
 	DisplayServer.window_set_position(room.position + (room.size - size) / 2)
@@ -984,6 +696,8 @@ func _fit_window() -> void:
 func _toggle_fullscreen() -> void:
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if full:
+		_fit_window()
 
 
 ## F11 or Alt+Enter switches fullscreen from anywhere.
@@ -998,7 +712,7 @@ func _input(event: InputEvent) -> void:
 ## Over the canvas, the mouse turns into the current tool; everywhere else it is the normal arrow.
 func _update_cursor() -> void:
 	var tool := ""
-	if (state == State.PLAY or state == State.EDIT) and tools.enabled and not transition.is_busy():
+	if (state == State.PLAY or state == State.EDIT) and tools.enabled:
 		var at := world.get_local_mouse_position()
 		if Rect2(Vector2.ZERO, Vector2(CanvasModel.W, CanvasModel.H) * CanvasModel.CELL).has_point(at):
 			tool = tools.tool
@@ -1013,34 +727,3 @@ func _update_cursor() -> void:
 		Input.set_custom_mouse_cursor(null)
 	else:
 		Input.set_custom_mouse_cursor(ImageTexture.create_from_image(c.image), Input.CURSOR_ARROW, c.hotspot)
-
-
-## Starts when the transition begins to uncover a new file, then steps down to full sharpness.
-func _update_mosaic(delta: float) -> void:
-	# Paused: the file behind the menu is shown pixelated, as if out of focus.
-	if state == State.PAUSE and _mosaic_t == INF:
-		mosaic.visible = true
-		(mosaic.material as ShaderMaterial).set_shader_parameter("block", 8.0)
-		(mosaic.material as ShaderMaterial).set_shader_parameter("origin", world.global_position)
-		return
-	if _mosaic_t == INF and mosaic.visible:
-		mosaic.visible = false
-	if _mosaic_pending and transition.phase != Transition.Phase.IN and transition.phase != Transition.Phase.HOLD:
-		_mosaic_pending = false
-		_mosaic_t = 0.0
-	if _mosaic_t == INF:
-		return
-	# Big blocks while the wipe uncovers the file, then they sharpen step by step.
-	var step := int(_mosaic_t / MOSAIC_STEP)
-	if transition.is_busy():
-		step = 0
-	else:
-		_mosaic_t += delta
-	if step >= MOSAIC_BLOCKS.size() or state != State.PLAY and state != State.DIALOG:
-		_mosaic_t = INF
-		mosaic.visible = false
-		return
-	mosaic.visible = true
-	var mat := mosaic.material as ShaderMaterial
-	mat.set_shader_parameter("block", float(MOSAIC_BLOCKS[step]))
-	mat.set_shader_parameter("origin", world.global_position)

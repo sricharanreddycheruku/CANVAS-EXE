@@ -1,21 +1,15 @@
 class_name LevelEditor
 extends RefCounted
 ## The level editor: paint any material, place Pip and the disk, Enter plays the file.
-## It works on the game's canvas, tools and dialogs through `game`, and owns the editor's
+## It works on the game's canvas and tools through `game`, and owns the editor's
 ## own file (saved automatically, copied and pasted as text).
 
 ## The level editor's file, saved automatically. While it is being tested, level_index is 0.
 const MY_FILE := "user://my_level.txt"
 const HINT := "Paint a level, place Pip and the floppy disk, then press Enter to play it."
-const HELP = [
-	"Paint your own level with every material. Nothing costs ink here.",
-	"Pick Pip or the floppy disk in the palette, then click to place it.",
-	"Enter plays your file. Tab changes the world, - and + set Pip's ink.",
-	"Ctrl+C copies the file as text to share. Ctrl+V opens a shared one.",
-]
 const SAVE_DELAY := 0.5
 
-## The game node (game.gd) that owns the canvas, tools, frame and dialogs.
+## The game node (game.gd) that owns the canvas, tools and frame.
 var game
 ## The file open in the editor (null until the editor is first opened).
 var current: LevelData
@@ -29,8 +23,6 @@ func _init(p_game) -> void:
 
 
 func open_from_menu() -> void:
-	if game.transition.is_busy():
-		return
 	Sfx.play("click")
 	show()
 
@@ -69,12 +61,7 @@ func show() -> void:
 
 
 func show_help() -> void:
-	game.menu.open_dialog("Level editor", HELP, "info", resume)
-
-
-func resume() -> void:
-	game.state = game.State.EDIT
-	game.tools.enabled = true
+	game.frame.show_message(HINT)
 
 
 ## Autosaves a moment after the last change.
@@ -161,23 +148,16 @@ func mark_dirty() -> void:
 func _play_file() -> void:
 	save()
 	game.tools.cancel()
-	game.go_to_level(0, 0.4)
+	game.load_level(0)
 
 
-## The player beat their own file: confetti, the "File saved" box, back to the editor on OK.
+## The player beat their own file: confetti, then back to the editor with a one-line note.
 func on_file_saved() -> void:
-	game._award("maker")
 	Sfx.play("gold")
-	game._shake(2.0)
 	var confetti := [Mat.color(Mat.RED), Mat.color(Mat.GREEN), Mat.color(Mat.BLUE), Color("#f2c14e")]
 	game.fx.burst(Vector2(game.level.goal * CanvasModel.CELL) + Vector2(8, 8), confetti, 40, 180.0)
-	var used: int = game.history.max_ink - game.history.ink
-	game.menu.open_dialog("File saved", [
-		"Your file can be beaten!",
-		"Ink used: %d of %d   Time: %s" % [used, game.history.max_ink, LevelSelect._clock(game._level_time)],
-		"Ctrl+C in the editor copies it, so friends can play it.",
-		"Click OK to keep editing.",
-	], "save", show)
+	show()
+	game.frame.show_message("File saved! Ctrl+C copies it for friends.")
 
 
 func _copy_file() -> void:
