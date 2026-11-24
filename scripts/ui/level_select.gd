@@ -138,12 +138,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			level_chosen.emit(row + 1)
 		else:
 			locked_clicked.emit(row + 1)
+	elif event is InputEventKey and event.pressed and not event.is_echo():
+		if (event as InputEventKey).physical_keycode == KEY_U:
+			get_viewport().set_input_as_handled()
+			progress.unlock_all = not progress.unlock_all
+			_thumbs.clear()
+			queue_redraw()
 
 
 func _draw() -> void:
 	draw_rect(BOX, PANEL)
 	Px.outline(self, BOX, Px.DARK)
 	PixelFont.draw(self, BOX.position + Vector2(10, 12), "Levels", Px.TEXT, 2)
+	var unlock_tag := "[U] All Unlocked" if progress.unlock_all else "[U] Unlock All"
+	var unlock_col := Px.NAVY if progress.unlock_all else Px.TEXT_DIM
+	PixelFont.draw(self, BOX.position + Vector2(100, 16), unlock_tag, unlock_col)
 	draw_rect(EDITOR_BUTTON, Color("#e4dcc8") if _button_hover else Color("#f1ece0"))
 	Px.outline(self, EDITOR_BUTTON, Px.NAVY if _button_hover else Px.SHADOW)
 	PixelFont.draw_centered(self, EDITOR_BUTTON.get_center().x, EDITOR_BUTTON.position.y + 5, "Make a level (E)", Px.TEXT)
