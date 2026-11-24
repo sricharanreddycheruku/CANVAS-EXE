@@ -9,7 +9,6 @@ signal message(text: String, is_error: bool)
 signal ink_short(needed: int, have: int, is_fill: bool)
 signal edited(cells: Array, origin: Vector2i)
 signal state_changed
-signal hover_info(text: String)
 ## Level editor only: the Pip or Disk brush was clicked on `cell`.
 ## Emitted after an undo with the ink it gave back.
 signal undone(refund: int)
@@ -22,6 +21,9 @@ const SELECTION_FRAME := Color("#2f63d6")
 const MOVE_OK := Color(0.2, 0.75, 0.3, 0.9)
 const MOVE_BAD := Color(0.77, 0.17, 0.17, 0.9)
 ## Level editor brushes that place Pip's start or the floppy disk instead of a material.
+const STROKE_SOUND_GAP := 0.07
+## How long the soft red outline stays on a cell that refused an edit.
+const NOPE_TIME := 0.2
 const MARK_PIP := 100
 const MARK_DISK := 101
 ## Everything the level editor can paint, in palette order.
@@ -47,10 +49,14 @@ var _stroke: EditCommand
 var _original := PackedByteArray()
 var _stroke_tool := ""
 var _last_cell := Vector2i.ZERO
+var _stroke_origin := Vector2i.ZERO
+var _last_stroke_sound := 0.0
 var _hover := Vector2i(-1, -1)
 var _fill_preview: EditCommand
 var _warned_ink := false
 var _warned_locked := false
+var _nope_cell := Vector2i(-1, -1)
+var _nope_t := 0.0
 
 # Select & Move: drag a marquee, then click somewhere to move what it holds.
 var _selecting := false
@@ -59,6 +65,9 @@ var _marquee_to := Vector2i.ZERO
 var _has_selection := false
 var _sel_rect := Rect2i()
 var _move_preview: EditCommand
+## Set while a press inside the selection is held: where in the selection it grabbed.
+var _grabbing := false
+var _grab := Vector2i.ZERO
 
 
 func setup(level: LevelData, p_model: CanvasModel, p_history: History, p_player: Player) -> void:
@@ -130,9 +139,12 @@ func select_color(m: int) -> void:
 
 ## Ends a stroke or marquee drag whose mouse release never reached the canvas: released over the
 ## menu bar, outside the window, or while a dialog or the pause menu was opening.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		finish_drag()
+	if _nope_t > 0.0:
+		_nope_t = maxf(_nope_t - delta, 0.0)
+		queue_redraw()
 
 
 func _notification(what: int) -> void:
@@ -146,6 +158,8 @@ func finish_drag() -> void:
 		_end_stroke()
 	elif _selecting:
 		_finish_marquee()
+	elif _grabbing:
+		_drop_grab()
 
 
 func undo() -> void:
@@ -213,6 +227,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_hover = cell
 			_refresh_preview()
 		if _stroke != null:
+			if Input.is_key_pressed(KEY_SHIFT):
+				# Shift keeps the stroke on a straight horizontal or vertical line from where it began.
+				var d := cell - _stroke_origin
+				cell = _stroke_origin + (Vector2i(d.x, 0) if absi(d.x) >= absi(d.y) else Vector2i(0, d.y))
 			for c in EditOps.line_cells(_last_cell, cell):
 				_paint(c)
 			_last_cell = cell
@@ -229,6 +247,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_end_stroke()
 			elif not button.pressed and _selecting:
 				_finish_marquee()
+			elif not button.pressed and _grabbing:
+				_hover = cell
+				_drop_grab()
 		elif button.button_index == MOUSE_BUTTON_RIGHT and button.pressed and model.in_bounds(cell):
 			if tool == "select":
 				_clear_selection()
@@ -256,6 +277,7 @@ func _press(cell: Vector2i) -> void:
 			if tool == "pencil" and model.get_cell(cell) == color:
 				_stroke_tool = "eraser"
 			_last_cell = cell
+			_stroke_origin = cell
 			_warned_ink = false
 			_warned_locked = false
 			_paint(cell)
@@ -293,6 +315,8 @@ func _paint(cell: Vector2i) -> void:
 		return
 	if model.get_cell(cell) == Mat.LOCKED and model.in_bounds(cell) and not _warned_locked:
 		_warned_locked = true
+		_nope(cell)
+		sfx.emit("error", 1.0)
 		message.emit("Locked pixels can't be changed.", false)
 	if not EditOps.can_paint(model, cell, target, goal, player.rect()):
 		return
@@ -310,8 +334,17 @@ func _paint(cell: Vector2i) -> void:
 	_stroke.cost += cost
 	model.set_cells([cell] as Array[Vector2i], [target] as Array[int], [new_credit] as Array[int])
 	history.spend(cost)
-	sfx.emit("draw" if _stroke_tool == "pencil" else "erase", 1.0 + minf(_stroke.size() * 0.06, 1.0))
+	_stroke_sound()
 	edited.emit([cell], cell)
+
+
+## The scribble sound while dragging, at most every STROKE_SOUND_GAP seconds.
+func _stroke_sound() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _last_stroke_sound < STROKE_SOUND_GAP:
+		return
+	_last_stroke_sound = now
+	sfx.emit("draw" if _stroke_tool == "pencil" else "erase", 0.9 + minf(_stroke.size() * 0.05, 0.6))
 
 
 func _paint_free(cell: Vector2i, target: int) -> void:
@@ -319,7 +352,7 @@ func _paint_free(cell: Vector2i, target: int) -> void:
 		return
 	_stroke.add(cell, model.get_cell(cell), target, 0, 0)
 	model.set_cells([cell] as Array[Vector2i], [target] as Array[int], [0] as Array[int])
-	sfx.emit("draw" if _stroke_tool == "pencil" else "erase", 1.0 + minf(_stroke.size() * 0.06, 1.0))
+	_stroke_sound()
 	edited.emit([cell], cell)
 
 
@@ -329,10 +362,15 @@ func _end_stroke() -> void:
 	_changed()
 
 
-## First click drags out a marquee; once something is selected, a click moves it there.
+## First click drags out a marquee. Once something is selected, a press inside it grabs it there
+## and it lands where the mouse is released; a click outside it puts its top-left there.
 func _select_press(cell: Vector2i) -> void:
 	if _has_selection:
-		_place_selection(cell)
+		if _sel_rect.has_point(cell):
+			_grabbing = true
+			_grab = cell - _sel_rect.position
+		else:
+			_place_selection(cell)
 		return
 	_selecting = true
 	_marquee_from = cell
@@ -352,12 +390,20 @@ func _finish_marquee() -> void:
 	_changed()
 
 
+func _drop_grab() -> void:
+	_grabbing = false
+	_place_selection(_hover - _grab)
+	_refresh_preview()
+
+
 func _place_selection(cell: Vector2i) -> void:
+	_grabbing = false
 	var dest := _clamp_dest(cell)
 	if dest == _sel_rect.position:
 		return
 	var cmd := EditOps.build_move(model, _sel_rect, dest, goal, player.rect())
 	if cmd.is_empty():
+		_nope(_hover)
 		_fail("Can't move the selection there.")
 		return
 	if not history.can_afford(cmd.cost):
@@ -375,6 +421,7 @@ func _place_selection(cell: Vector2i) -> void:
 
 func _clear_selection() -> void:
 	_selecting = false
+	_grabbing = false
 	_has_selection = false
 	_move_preview = null
 	queue_redraw()
@@ -392,6 +439,11 @@ func _has_pixels(rect: Rect2i) -> bool:
 			if model.get_cell(Vector2i(x, y)) != Mat.PAPER:
 				return true
 	return false
+
+
+## Where a move would land for the hovered cell, keeping the grab offset if the press was inside.
+func _move_dest() -> Vector2i:
+	return _clamp_dest(_hover - _grab if _grabbing else _hover)
 
 
 ## A cell clamped onto the canvas.
@@ -471,6 +523,13 @@ func _free_fill(start: Vector2i) -> EditCommand:
 	return cmd
 
 
+## A short red outline on `cell`: the edit was refused.
+func _nope(cell: Vector2i) -> void:
+	_nope_cell = cell
+	_nope_t = NOPE_TIME
+	queue_redraw()
+
+
 func _fail(text: String, is_error := false) -> void:
 	sfx.emit("error", 1.0)
 	message.emit(text, is_error)
@@ -488,23 +547,11 @@ func _on_model_changed(_cells: Array) -> void:
 func _refresh_preview() -> void:
 	_fill_preview = null
 	_move_preview = null
-	var info := ""
 	if enabled and model != null and model.in_bounds(_hover):
-		info = "x %d   y %d" % [_hover.x, _hover.y]
 		if tool == "fill" and color >= 0 and color < MARK_PIP and _stroke == null and not free_edit:
 			_fill_preview = EditOps.build_fill(model, _hover, color, goal, player.rect())
-			if not _fill_preview.is_empty():
-				info = "Fill %d px = %d ink" % [_fill_preview.size(), _fill_preview.cost]
 		if tool == "select" and _has_selection and not _selecting:
-			var dest := _clamp_dest(_hover)
-			_move_preview = EditOps.build_move(model, _sel_rect, dest, goal, player.rect())
-			if dest == _sel_rect.position:
-				info = "Click: drop it here"
-			elif _move_preview.is_empty():
-				info = "Can't move here"
-			else:
-				info = "Move here = %d ink" % _move_preview.cost
-	hover_info.emit(info)
+			_move_preview = EditOps.build_move(model, _sel_rect, _move_dest(), goal, player.rect())
 	queue_redraw()
 
 
@@ -515,6 +562,8 @@ func _draw() -> void:
 		Px.outline(self, _rect_px(_marquee_rect()), SELECTION_FRAME)
 	elif _has_selection:
 		Px.outline(self, _rect_px(_sel_rect), SELECTION_FRAME)
+	if _nope_t > 0.0 and model.in_bounds(_nope_cell):
+		Px.outline(self, CanvasModel.cell_rect(_nope_cell).grow(1), Color(Px.ERROR, 0.8 * _nope_t / NOPE_TIME), 2.0)
 	if not model.in_bounds(_hover):
 		return
 	var r := CanvasModel.cell_rect(_hover)
@@ -533,12 +582,21 @@ func _draw() -> void:
 	elif _move_preview != null:
 		_draw_move_preview()
 	Px.outline(self, r.grow(1), Color.WHITE)
-	Px.outline(self, r, HOVER_FRAME)
+	Px.outline(self, r, _hover_color())
+
+
+## The cell outline takes the tool's colour: the paint for the pencil and fill, grey for the eraser.
+func _hover_color() -> Color:
+	if (tool == "pencil" or tool == "fill") and color >= 0 and color < MARK_PIP and color != Mat.PAPER:
+		return Mat.color(color).darkened(0.25)
+	if tool == "eraser":
+		return Px.SHADOW
+	return HOVER_FRAME
 
 
 ## Ghost of the selection at the hover spot: the moved pixels in colour, or a red tint if not allowed.
 func _draw_move_preview() -> void:
-	if _clamp_dest(_hover) == _sel_rect.position:
+	if _move_dest() == _sel_rect.position:
 		return
 	if _move_preview.is_empty():
 		draw_rect(CanvasModel.cell_rect(_hover), Color(MOVE_BAD, 0.35))
@@ -547,7 +605,7 @@ func _draw_move_preview() -> void:
 		var after: int = _move_preview.after[i]
 		if after != Mat.PAPER:
 			draw_rect(CanvasModel.cell_rect(_move_preview.cells[i]), Color(Mat.color(after), 0.5))
-	Px.outline(self, _rect_px(Rect2i(_clamp_dest(_hover), _sel_rect.size)), MOVE_OK)
+	Px.outline(self, _rect_px(Rect2i(_move_dest(), _sel_rect.size)), MOVE_OK)
 
 
 func _rect_px(rect: Rect2i) -> Rect2:
