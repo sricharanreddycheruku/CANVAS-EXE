@@ -17,14 +17,16 @@ func open_pause() -> void:
 	game.state = game.State.PAUSE
 	game.tools.enabled = false
 	game.tools.cancel()
-	game.pause.open([
+	var items: Array = [
 		{"id": "resume", "label": "Resume"},
 		{"id": "restart", "label": "Restart"},
 		{"id": "files", "label": "Level select"},
 		{"id": "music", "label": "Music", "value": game.progress.music_volume},
 		{"id": "sound", "label": "Sound", "value": game.progress.sound_volume},
-		{"id": "quit", "label": "Quit"},
-	])
+	]
+	if not OS.has_feature("web"):
+		items.append({"id": "quit", "label": "Quit"})
+	game.pause.open(items)
 
 
 func on_pause_chosen(id: String) -> void:
