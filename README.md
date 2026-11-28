@@ -154,7 +154,7 @@ levels/          01.txt ... 16.txt, written by tools/make_levels.py
 audio/           sound effect WAVs, written by tools/gen_sfx.py
 tools/           make_levels.py (all 16 levels and their bot solutions), gen_sfx.py (sound synth)
 tests/           run_tests.gd (runner, --only filter), test_base.gd (shared helpers and the level-playing bot),
-                 test_core / test_player / test_levels / test_rules / test_ui .gd (270 checks)
+                 test_core / test_player / test_levels / test_rules / test_ui .gd (277 checks)
 ```
 
 **Design notes**
