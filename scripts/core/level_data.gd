@@ -2,6 +2,9 @@ class_name LevelData
 extends RefCounted
 ## Everything one level file describes.
 
+## Folder shown before each file name, one per world.
+const WORLD_DIRS = ["hills", "caves", "blocks", "glitch"]
+
 var file_name := "untitled.pxl"
 var ink := 0
 var tools: Array[String] = []
