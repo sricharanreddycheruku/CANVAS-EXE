@@ -565,7 +565,9 @@ func _update_shake(delta: float) -> void:
 
 func _on_player_died() -> void:
 	_fails += 1
+	progress.add_death()
 	Sfx.play("death")
+	fx.word(player.death_cause, player.center())
 	_shake(4.0)
 	fx.dissolve(player.position, player.current_rows(), Player.COLORS, player.facing < 0)
 	fx.burst(player.center(), PIP_BITS, 16)
@@ -638,7 +640,7 @@ func _on_level_saved() -> void:
 		return
 	var used := history.max_ink - history.ink
 	var gold := level.par > 0 and used <= level.par
-	progress.record_save(level_index, gold, _level_time)
+	var record := progress.record_save(level_index, gold, _level_time)
 	var sparkle := [Color("#f2c14e"), Color("#fffdf6"), Color("#f2c14e"), Color("#9fb8e8")]
 	fx.burst(Vector2(level.goal * CanvasModel.CELL) + Vector2(8, 8), sparkle, 20, 110.0)
 	if gold:
@@ -647,7 +649,8 @@ func _on_level_saved() -> void:
 		_shake(2.0)
 	goal_icon.spin()
 	Sfx.play("gold" if gold else "pick", 1.0 if gold else 1.5, -4.0)
-	toast.show_text("Saved!  %d ink%s" % [used, "  Gold!" if gold else ""])
+	toast.show_text("SAVED  ink %d/%d%s  %.1fs%s" % [used, level.par, " GOLD" if gold else "",
+			_level_time, "  NEW BEST" if record else ""])
 	state = State.WON
 	_win_t = WIN_TIME
 
@@ -668,6 +671,10 @@ func _show_ending() -> void:
 	ending.visible = true
 	ending.crowned = progress.gold_count() >= Progress.STORY
 	ending.start()
+	ending.gold = progress.gold_levels()
+	ending.saved = progress.cleared_levels()
+	ending.total_time = progress.total_best_time()
+	ending.deaths = progress.deaths
 	var golds := progress.gold_count()
 	ending.all_saved = progress.cleared_count() >= Progress.STORY
 	ending.stats = "%d of %d files saved, %d gold %s" % [progress.cleared_count(), Progress.STORY, golds,

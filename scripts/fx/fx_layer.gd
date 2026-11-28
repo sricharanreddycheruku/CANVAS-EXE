@@ -13,6 +13,9 @@ var _pops: Array = []
 var _bits: Array = []
 var _tears: Array = []
 var _drops: Array = []
+## Short words (a death cause) that float up and fade; they outlive clear() so a restart doesn't cut them.
+var _words: Array = []
+const WORD_TIME := 0.6
 ## A full-canvas flash that fades out (the save moment).
 var _flash := 0.0
 var _flash_time := 1.0
@@ -55,6 +58,11 @@ func ink_drops(from: Vector2, to: Vector2, count: int, delay := 0.0) -> void:
 				"lift": randf_range(8.0, 22.0), "t": -delay - i * 0.035})
 
 
+## Floats `text` up from `pos` (local, centre of the text) and fades it out.
+func word(text: String, pos: Vector2) -> void:
+	_words.append({"text": text, "pos": pos, "t": 0.0})
+
+
 func clear() -> void:
 	_drops.clear()
 	_pops.clear()
@@ -65,7 +73,7 @@ func clear() -> void:
 
 
 func _process(delta: float) -> void:
-	if _pops.is_empty() and _bits.is_empty() and _tears.is_empty() and _drops.is_empty() and _flash <= 0.0:
+	if _pops.is_empty() and _bits.is_empty() and _tears.is_empty() and _drops.is_empty() and _words.is_empty() and _flash <= 0.0:
 		return
 	_flash = maxf(_flash - delta, 0.0)
 	for d in _drops:
@@ -74,6 +82,9 @@ func _process(delta: float) -> void:
 	for t in _tears:
 		t.t += delta
 	_tears = _tears.filter(func(t): return t.t < TEAR_TIME)
+	for w in _words:
+		w.t += delta
+	_words = _words.filter(func(w): return w.t < WORD_TIME)
 	for p in _pops:
 		p.t += delta
 	_pops = _pops.filter(func(p): return p.t < POP_TIME)
@@ -110,6 +121,13 @@ func _draw() -> void:
 		draw_rect(Rect2(p - Vector2(1, 2), Vector2(3, 5)), Mat.color(Mat.BLACK))
 		draw_rect(Rect2(p - Vector2(0, 3), Vector2(1, 1)), Mat.color(Mat.BLACK))
 		draw_rect(Rect2(p - Vector2(1, 1), Vector2(1, 1)), Color.WHITE)
+	for w in _words:
+		var k: float = w.t / WORD_TIME
+		var at: Vector2 = w.pos - Vector2(0, 6.0 + 18.0 * k)
+		var half := PixelFont.width(w.text, 2) / 2.0
+		var x := clampf(at.x, half + 2.0, CanvasModel.W * CanvasModel.CELL - half - 2.0)
+		PixelFont.draw_centered(self, x + 1, at.y + 1, w.text, Color(Px.SHADOW, 1.0 - k), 2)
+		PixelFont.draw_centered(self, x, at.y, w.text, Color(Mat.color(Mat.RED), 1.0 - k), 2)
 	for b in _bits:
 		var pos: Vector2 = b.pos
 		draw_rect(Rect2(pos.floor(), Vector2(2, 2)), Color(b.color, clampf(b.life * 2.0, 0.0, 1.0)))
