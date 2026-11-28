@@ -74,6 +74,8 @@ var velocity := Vector2.ZERO
 var on_floor := false
 var in_water := false
 var alive := true
+## Why Pip last died: HOT, CORRUPTED, GLITCH, FELL or BITTEN.
+var death_cause := ""
 var won := false
 var facing := 1
 ## Set by the game while the player is drawing, so Pip looks up at the brush.
@@ -298,11 +300,12 @@ func _floor_has(material: int) -> bool:
 
 func _check_hazards() -> void:
 	if position.y > CanvasModel.H * CELL + 4.0:
-		_die()
+		_die("FELL")
 		return
 	for cell in _cells_in(rect().grow(-HAZARD_INSET)):
-		if Mat.is_hazard(model.get_cell(cell)):
-			_die()
+		var m := model.get_cell(cell)
+		if Mat.is_hazard(m):
+			_die("HOT" if m == Mat.RED else ("CORRUPTED" if m == Mat.GLITCH else "GLITCH"))
 			return
 
 
@@ -317,10 +320,11 @@ func _check_goal() -> void:
 ## Kills Pip from outside (a bug bite). Does nothing if Pip is already gone.
 func kill() -> void:
 	if alive and not won:
-		_die()
+		_die("BITTEN")
 
 
-func _die() -> void:
+func _die(cause: String) -> void:
+	death_cause = cause
 	alive = false
 	visible = false
 	died.emit()

@@ -108,4 +108,34 @@ func tests() -> Dictionary:
 	return {
 		"player_physics": _test_player_physics,
 		"jump_on_spring_keeps_bounce": _test_jump_on_spring_keeps_bounce,
+		"death_cause": _test_death_cause,
 	}
+
+
+func _test_death_cause() -> void:
+	var model := CanvasModel.new()
+	for x in CanvasModel.W:
+		model.set_cell(Vector2i(x, 10), Mat.BLACK)
+	model.set_cell(Vector2i(8, 10), Mat.RED)
+	var player := Player.new()
+	player.model = model
+	player.spawn(Vector2i(8, 9))
+	_run(player, 0.5)
+	check(not player.alive and player.death_cause == "HOT", "red kills with the cause HOT")
+	var hole := CanvasModel.new()
+	var faller := Player.new()
+	faller.model = hole
+	faller.spawn(Vector2i(8, 9))
+	_run(faller, 3.0)
+	check(not faller.alive and faller.death_cause == "FELL", "falling off the bottom is FELL")
+	var biter := Player.new()
+	biter.model = model
+	biter.spawn(Vector2i(3, 9))
+	biter.kill()
+	check(biter.death_cause == "BITTEN", "kill() records BITTEN")
+	model.set_cell(Vector2i(12, 10), Mat.GLITCH)
+	var glitched := Player.new()
+	glitched.model = model
+	glitched.spawn(Vector2i(12, 9))
+	_run(glitched, 0.5)
+	check(glitched.death_cause == "CORRUPTED", "corruption kills with the cause CORRUPTED")
