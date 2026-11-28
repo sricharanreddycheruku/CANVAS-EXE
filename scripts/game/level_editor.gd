@@ -77,10 +77,10 @@ func handle_input(event: InputEvent) -> void:
 		_play_file()
 	elif event.is_action_pressed("back"):
 		game.show_level_select()
+	elif InputSetup.is_shift_redo(event) or event.is_action_pressed("redo"):
+		game.tools.redo()
 	elif event.is_action_pressed("undo"):
 		game.tools.undo()
-	elif event.is_action_pressed("redo") or (event is InputEventKey and event.pressed and not event.is_echo() and event.ctrl_pressed and event.shift_pressed and event.physical_keycode == KEY_Z):
-		game.tools.redo()
 	elif event.is_action_pressed("restart"):
 		game.menu.ask_restart()
 	elif event.is_action_pressed("help"):

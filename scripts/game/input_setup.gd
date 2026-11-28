@@ -64,3 +64,10 @@ static func register() -> void:
 			a_event.axis = axis_info[0]
 			a_event.axis_value = axis_info[1]
 			InputMap.action_add_event(action, a_event)
+
+
+## Ctrl+Shift+Z is a common redo shortcut; checked before undo, since Z alone matches undo.
+static func is_shift_redo(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	return key != null and key.pressed and not key.echo and key.ctrl_pressed and key.shift_pressed \
+			and key.physical_keycode == KEY_Z
