@@ -21,6 +21,7 @@ func open_pause() -> void:
 		{"id": "resume", "label": "Resume"},
 		{"id": "restart", "label": "Restart"},
 		{"id": "files", "label": "Level select"},
+		{"id": "controls", "label": "Controls"},
 		{"id": "music", "label": "Music", "value": game.progress.music_volume},
 		{"id": "sound", "label": "Sound", "value": game.progress.sound_volume},
 	]

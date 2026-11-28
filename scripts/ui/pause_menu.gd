@@ -22,6 +22,8 @@ var _items: Array = []
 var _index := 0
 var _box := Rect2()
 var _dragging := -1
+## True while the keycap table replaces the rows; any key or click goes back to the menu.
+var _showing_controls := false
 
 
 func open(items: Array, keep_index := false) -> void:
@@ -30,6 +32,7 @@ func open(items: Array, keep_index := false) -> void:
 	var height := 30 + _items.size() * ROW_HEIGHT + NOTES_HEIGHT
 	_box = Rect2((SCREEN_CENTER - Vector2(WIDTH, height) / 2.0).round(), Vector2(WIDTH, height))
 	is_open = true
+	_showing_controls = false
 	visible = true
 	queue_redraw()
 
@@ -48,6 +51,12 @@ func _input(event: InputEvent) -> void:
 	if not is_open:
 		return
 	get_viewport().set_input_as_handled()
+	if _showing_controls:
+		if (event is InputEventKey and event.pressed and not event.is_echo()) \
+				or (event is InputEventMouseButton and event.pressed):
+			_showing_controls = false
+			queue_redraw()
+		return
 	var p := get_global_mouse_position()
 	if event is InputEventMouseMotion:
 		if _dragging >= 0:
@@ -132,6 +141,10 @@ func _set_value(i: int, v: int) -> void:
 
 func _choose(i: int) -> void:
 	Sfx.play("click")
+	if _items[i].id == "controls":
+		_showing_controls = true
+		queue_redraw()
+		return
 	_emit(_items[i].id)
 
 
@@ -147,6 +160,9 @@ func _draw() -> void:
 	draw_rect(bar, Px.NAVY)
 	PixelFont.draw(self, bar.position + Vector2(5, 3), "Paused", Color.WHITE)
 	PixelFont.draw(self, Vector2(bar.end.x - 5 - PixelFont.width("Esc"), bar.position.y + 3), "Esc", Color(1, 1, 1, 0.7))
+	if _showing_controls:
+		_draw_controls()
+		return
 	for i in _items.size():
 		var selected := i == _index
 		var r := _row_rect(i)
@@ -159,6 +175,16 @@ func _draw() -> void:
 	for i in NOTES.size():
 		var y := _box.end.y - NOTES_HEIGHT + 4 + i * 10
 		PixelFont.draw_centered(self, _box.get_center().x, y, NOTES[i], Px.TEXT_DIM)
+
+
+## The same keycap table as the title screen, one column.
+func _draw_controls() -> void:
+	var rows := TitleScreen.CONTROLS
+	for i in rows.size():
+		var at := _box.position + Vector2(14, 23 + i * 16)
+		var w := Px.keycaps(self, at, rows[i][0])
+		PixelFont.draw(self, at + Vector2(w + 5, 3), rows[i][1], Px.TEXT)
+	PixelFont.draw_centered(self, _box.get_center().x, _box.end.y - 14, "Any key: back", Px.TEXT_DIM)
 
 
 ## A volume bar: ten segments, filled up to the value; zero shows "off".
