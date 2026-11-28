@@ -39,10 +39,10 @@ Ready-made builds for Windows, Linux and the browser come in the submission pack
 | Shift + drag | Draw a straight horizontal or vertical line |
 | Esc | Pause menu: resume, restart, level select, quit (does nothing on the title) |
 | F11 or Alt+Enter | Fullscreen on or off (the game starts fullscreen) |
-| U (in Level list) | Toggle unlock all levels (Jam evaluation fast-forward) |
+| U (in Level list) | Toggle unlock all levels (play any level straight away) |
 | Gamepad / Steam Deck | D-pad / Left Stick: move; A: jump; B / X: undo; Y: redo; Start: pause |
 
-Time slows down (0.45x speed) while you hold the mouse button, so you can draw with precision on both trackpads and mice while running.
+Time slows down while you hold the mouse button, so you can draw while running.
 
 Dying puts Pip back at the start in a fraction of a second and keeps your edits; levels with corruption
 or bugs start over instead. Saving a file moves on to the next level after a short pop (any key skips it).
@@ -154,7 +154,7 @@ levels/          01.txt ... 16.txt, written by tools/make_levels.py
 audio/           sound effect WAVs, written by tools/gen_sfx.py
 tools/           make_levels.py (all 16 levels and their bot solutions), gen_sfx.py (sound synth)
 tests/           run_tests.gd (runner, --only filter), test_base.gd (shared helpers and the level-playing bot),
-                 test_core / test_player / test_levels / test_rules / test_ui .gd (268 checks)
+                 test_core / test_player / test_levels / test_rules / test_ui .gd (270 checks)
 ```
 
 **Design notes**
