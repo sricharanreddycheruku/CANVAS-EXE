@@ -25,7 +25,7 @@ var music_on: bool:
 var sound_on: bool:
 	get:
 		return sound_volume > 0
-## When true (toggled with U in level select), all levels are unlocked for jam judges.
+## When true (toggled with U in level select), every level is playable straight away.
 var unlock_all := false
 var _cleared := {}
 ## Levels saved within their par ink (gold floppy), and each level's fastest save in seconds.

@@ -17,8 +17,8 @@ const TOOL_CURSORS := preload("res://scripts/ui/tool_cursors.gd")
 const CANVAS_ORIGIN := Vector2(64, 12)
 ## Menus have no bottom strip, so the canvas drops this far to sit in the middle of the screen.
 const MENU_DROP := WindowFrame.MENU_DROP
-## Drawing slows the game to give time for precise pixel edits on trackpads and mice.
-const SLOWMO_SCALE := 0.45
+## Drawing slows the game only a little, and the blend is quick, so sounds still match what moves.
+const SLOWMO_SCALE := 0.6
 const SLOWMO_BLEND := 12.0
 const RESTART_DELAY := 0.3
 const JUMP_LOCK_TIME := 0.2
@@ -30,8 +30,6 @@ const MAX_SHAKE := 2.0
 ## At most one shake in this many seconds.
 const SHAKE_GAP := 0.4
 const WORLD_TRACKS = ["hills", "caves", "blocks", "glitch"]
-## Folder shown before each file name in the level list, one per world.
-const WORLD_DIRS = ["hills", "caves", "blocks", "glitch"]
 const WORLD_NAMES = LevelSelect.WORLD_NAMES
 ## The hint shows after this many deaths or restarts in a row on one level, after this many
 ## seconds with no edit, or after this many ink-short flashes.
@@ -132,7 +130,7 @@ func _find_levels() -> void:
 		level_paths.append(path)
 		var errors: Array[String] = []
 		var data := LevelLoader.load_file(path, errors)
-		level_names.append("%s/%s" % [WORLD_DIRS[data.world - 1], data.file_name])
+		level_names.append("%s/%s" % [LevelData.WORLD_DIRS[data.world - 1], data.file_name])
 		level_pars.append(data.par)
 		level_worlds.append(data.world)
 		level_datas.append(data)
@@ -217,6 +215,7 @@ func _parse_args() -> void:
 			_shot_path = value
 		elif arg == "--win":
 			_win_shot = true
+			progress.path = "user://progress_shot.cfg"
 		elif arg.begins_with("--hold="):
 			_held_actions.append(value)
 
@@ -487,10 +486,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				elif mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 					tools.cycle_tool(-1)
 					get_viewport().set_input_as_handled()
-			if event.is_action_pressed("undo"):
-				tools.undo()
-			elif event.is_action_pressed("redo") or (event is InputEventKey and event.pressed and not event.is_echo() and event.ctrl_pressed and event.shift_pressed and event.physical_keycode == KEY_Z):
+			if InputSetup.is_shift_redo(event) or event.is_action_pressed("redo"):
 				tools.redo()
+			elif event.is_action_pressed("undo"):
+				tools.undo()
 			elif event.is_action_pressed("restart"):
 				menu.ask_restart()
 			elif event.is_action_pressed("help"):
@@ -670,6 +669,7 @@ func _show_ending() -> void:
 	ending.crowned = progress.gold_count() >= Progress.STORY
 	ending.start()
 	var golds := progress.gold_count()
+	ending.all_saved = progress.cleared_count() >= Progress.STORY
 	ending.stats = "%d of %d files saved, %d gold %s" % [progress.cleared_count(), Progress.STORY, golds,
 			"floppy" if golds == 1 else "floppies"]
 	Music.play("ending")
@@ -682,6 +682,11 @@ func _resume_play() -> void:
 		_restart_after_death(_death_token)
 	tools.enabled = true
 	_jump_lock = JUMP_LOCK_TIME
+
+
+## Drop the custom cursor before the tree closes so its texture is freed cleanly.
+func _exit_tree() -> void:
+	Input.set_custom_mouse_cursor(null)
 
 
 func _save_screenshot() -> void:
