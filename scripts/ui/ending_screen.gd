@@ -16,6 +16,8 @@ var _time := 0.0
 var stats := ""
 ## Every file saved with a gold floppy: Pip wears a crown.
 var crowned := false
+## False when the ending is reached with some files unsaved: the heading shows the count instead.
+var all_saved := true
 
 
 func start() -> void:
@@ -32,8 +34,9 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var mid := CanvasModel.W * CanvasModel.CELL / 2.0
 	var ink := Mat.color(Mat.BLACK)
-	PixelFont.draw_centered(self, mid + 3, 27, "ALL FILES SAVED", TitleScreen.LOGO_SHADOW, 4)
-	PixelFont.draw_centered(self, mid, 24, "ALL FILES SAVED", ink, 4)
+	var heading := "ALL FILES SAVED" if all_saved else "THE END"
+	PixelFont.draw_centered(self, mid + 3, 27, heading, TitleScreen.LOGO_SHADOW, 4)
+	PixelFont.draw_centered(self, mid, 24, heading, ink, 4)
 	PixelFont.draw_centered(self, mid, 62, stats, Px.TEXT_DIM)
 	var hop := -14.0 * absf(sin(_time * 3.0)) if fmod(_time, 2.4) < 1.2 else 0.0
 	var pos := Vector2(mid - 21, 88 + hop)
