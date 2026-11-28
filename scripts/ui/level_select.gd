@@ -112,6 +112,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		at = (make_input_local(event) as InputEventMouse).position
 	var row := _row_at(at)
 	var on_button := EDITOR_BUTTON.has_point(at)
+	var on_unlock := _unlock_rect().has_point(at)
 	if event is InputEventMouseMotion:
 		if row != _hover or on_button != _button_hover:
 			_hover = row
@@ -127,6 +128,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_scroll(1)
 			return
+		if button.pressed and button.button_index == MOUSE_BUTTON_LEFT and on_unlock:
+			get_viewport().set_input_as_handled()
+			_toggle_unlock()
+			return
 		if button.pressed and button.button_index == MOUSE_BUTTON_LEFT and on_button:
 			get_viewport().set_input_as_handled()
 			editor_chosen.emit()
@@ -141,18 +146,29 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventKey and event.pressed and not event.is_echo():
 		if (event as InputEventKey).physical_keycode == KEY_U:
 			get_viewport().set_input_as_handled()
-			progress.unlock_all = not progress.unlock_all
-			_thumbs.clear()
-			queue_redraw()
+			_toggle_unlock()
+
+
+func _toggle_unlock() -> void:
+	progress.unlock_all = not progress.unlock_all
+	_thumbs.clear()
+	queue_redraw()
+
+
+func _unlock_tag() -> String:
+	return "[U] All Unlocked" if progress.unlock_all else "[U] Unlock All"
+
+
+func _unlock_rect() -> Rect2:
+	return Rect2(BOX.position + Vector2(100, 14), Vector2(PixelFont.width(_unlock_tag()), 12))
 
 
 func _draw() -> void:
 	draw_rect(BOX, PANEL)
 	Px.outline(self, BOX, Px.DARK)
 	PixelFont.draw(self, BOX.position + Vector2(10, 12), "Levels", Px.TEXT, 2)
-	var unlock_tag := "[U] All Unlocked" if progress.unlock_all else "[U] Unlock All"
 	var unlock_col := Px.NAVY if progress.unlock_all else Px.TEXT_DIM
-	PixelFont.draw(self, BOX.position + Vector2(100, 16), unlock_tag, unlock_col)
+	PixelFont.draw(self, BOX.position + Vector2(100, 16), _unlock_tag(), unlock_col)
 	draw_rect(EDITOR_BUTTON, Color("#e4dcc8") if _button_hover else Color("#f1ece0"))
 	Px.outline(self, EDITOR_BUTTON, Px.NAVY if _button_hover else Px.SHADOW)
 	PixelFont.draw_centered(self, EDITOR_BUTTON.get_center().x, EDITOR_BUTTON.position.y + 5, "Make a level (E)", Px.TEXT)
