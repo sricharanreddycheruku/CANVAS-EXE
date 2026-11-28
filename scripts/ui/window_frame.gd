@@ -245,7 +245,9 @@ func _ink_low() -> bool:
 func _unhandled_input(event: InputEvent) -> void:
 	if menu_mode:
 		return
-	var hit := _hit_test(get_global_mouse_position())
+	var hit := ""
+	if event is InputEventMouse:
+		hit = _hit_test(make_input_local(event).position)
 	if event is InputEventMouseMotion:
 		if hit != _hovered:
 			_hovered = hit
@@ -437,7 +439,9 @@ func _draw_palette_bar() -> void:
 ## The file name under the canvas, and the latest message (the hint, or the editor's tip) below it.
 func _draw_bottom_line() -> void:
 	var mid := CANVAS_RECT.get_center().x
-	var name := "my_drawings/" + level.file_name if level_index == 0 else "Level %d of %d" % [level_index, level_count]
+	var name := "my_drawings/" + level.file_name
+	if level_index > 0:
+		name = "Level %d of %d  %s/%s" % [level_index, level_count, LevelData.WORLD_DIRS[level.world - 1], level.file_name]
 	PixelFont.draw_centered(self, mid, 334 if editor else 312, name, Px.TEXT)
 	if not editor and not level.hint.is_empty():
 		var tag := "H: hint"
