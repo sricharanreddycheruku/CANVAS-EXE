@@ -15,6 +15,21 @@ func _test_progress_is_saved() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
+func _test_deaths_are_counted() -> void:
+	var path := "user://test_deaths.cfg"
+	var progress := Progress.new(path)
+	progress.add_death()
+	progress.add_death()
+	progress.record_save(1, true, 12.5)
+	progress.record_save(2, false, 30.0)
+	var reloaded := Progress.new(path)
+	reloaded.load_from_disk()
+	check(reloaded.deaths == 2, "the death count survives closing the game")
+	check(reloaded.gold_levels() == [1] and reloaded.cleared_levels() == [1, 2], "gold and saved level lists")
+	check(is_equal_approx(reloaded.total_best_time(), 42.5), "best times add up")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
 func _test_sound_settings_are_saved() -> void:
 	var path := "user://test_settings.cfg"
 	var progress := Progress.new(path)
@@ -119,6 +134,7 @@ func _test_idle_hint() -> void:
 func tests() -> Dictionary:
 	return {
 		"progress_is_saved": _test_progress_is_saved,
+		"deaths_are_counted": _test_deaths_are_counted,
 		"sound_settings_are_saved": _test_sound_settings_are_saved,
 		"volumes_are_saved": _test_volumes_are_saved,
 		"boss_text_has_glyphs": _test_boss_text_has_glyphs,

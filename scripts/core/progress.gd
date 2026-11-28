@@ -31,6 +31,8 @@ var _cleared := {}
 ## Levels saved within their par ink (gold floppy), and each level's fastest save in seconds.
 var _gold := {}
 var _best_time := {}
+## Times Pip has died, across every level.
+var deaths := 0
 
 
 func _init(p_path := DEFAULT_PATH) -> void:
@@ -41,6 +43,7 @@ func load_from_disk() -> void:
 	_cleared.clear()
 	_gold.clear()
 	_best_time.clear()
+	deaths = 0
 	var config := ConfigFile.new()
 	if config.load(path) != OK:
 		return
@@ -56,10 +59,12 @@ func load_from_disk() -> void:
 	music_volume = config.get_value("settings", "music_volume", DEFAULT_VOLUME if old_music else 0)
 	sound_volume = config.get_value("settings", "sound_volume", DEFAULT_VOLUME if old_sound else 0)
 	shake = config.get_value("settings", "shake", 4)
+	deaths = int(config.get_value("progress", "deaths", 0))
 	if int(config.get_value("progress", "levels_version", 1)) < LEVELS_VERSION:
 		_cleared.clear()
 		_gold.clear()
 		_best_time.clear()
+		deaths = 0
 		save_to_disk()
 	if int(config.get_value("settings", "version", 1)) < SETTINGS_VERSION:
 		shake = 4
@@ -71,6 +76,7 @@ func save_to_disk() -> void:
 	config.set_value("progress", "cleared", _cleared.keys())
 	config.set_value("progress", "gold", _gold.keys())
 	config.set_value("progress", "best_time", _best_time)
+	config.set_value("progress", "deaths", deaths)
 	config.set_value("progress", "levels_version", LEVELS_VERSION)
 	config.set_value("settings", "music_volume", music_volume)
 	config.set_value("settings", "sound_volume", sound_volume)
@@ -119,6 +125,11 @@ func record_save(index: int, gold: bool, seconds: float) -> bool:
 	return record
 
 
+func add_death() -> void:
+	deaths += 1
+	save_to_disk()
+
+
 func has_gold(index: int) -> bool:
 	return _gold.has(index)
 
@@ -130,6 +141,24 @@ func gold_count() -> int:
 		if index <= STORY:
 			n += 1
 	return n
+
+
+## Which story levels (1 to STORY) are gold.
+func gold_levels() -> Array:
+	return range(1, STORY + 1).filter(func(i): return _gold.has(i))
+
+
+## Which story levels (1 to STORY) are saved.
+func cleared_levels() -> Array:
+	return range(1, STORY + 1).filter(func(i): return _cleared.has(i))
+
+
+## The sum of every story level's best time, in seconds (only levels with a time).
+func total_best_time() -> float:
+	var total := 0.0
+	for i in range(1, STORY + 1):
+		total += maxf(_best_time.get(i, 0.0), 0.0)
+	return total
 
 
 ## Fastest save of a level in seconds, or -1 if never saved.
